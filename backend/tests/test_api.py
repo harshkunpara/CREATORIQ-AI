@@ -103,6 +103,12 @@ def test_full_campaign_workflow_api() -> None:
         new_ids = {c["creator_id"] for c in rec2.json()["updated_plan"]["selected_creators"]}
         assert second_cid not in new_ids
 
+        # Verify revisions trail persisted & returned accurately
+        detail_cmp = client.get(f"/api/campaign/{cid}")
+        assert detail_cmp.status_code == 200
+        assert len(detail_cmp.json()["revisions"]) == 2
+        assert detail_cmp.json()["revisions"][0]["revision_number"] == 3
+
         # 9. Input validation & 404 error handling
         assert client.post("/api/campaign/analyze", json={"prompt": "hi"}).status_code == 422
         assert client.get("/api/creators/CR-NONEXISTENT-9999").status_code == 404

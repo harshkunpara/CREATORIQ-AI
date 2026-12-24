@@ -42,3 +42,19 @@ def test_chronological_evaluation_and_baselines() -> None:
     c4 = eval_data["check_4_budget_selection_benchmark"]["budget_10_lakh"]
     assert c4["creatoriq_optimized"]["total_spend_inr"] <= 1_000_000
     assert c4["creatoriq_optimized"]["expected_authentic_engagements"] > c4["most_followed_baseline"]["expected_authentic_engagements"]
+
+
+def test_ml_module_import_and_live_inference() -> None:
+    from ml.train_influencer_intel import CATEGORICAL_FEATURES, NUMERIC_FEATURES
+    from backend.app.services.influencer_intel import InfluencerIntelService
+
+    assert len(NUMERIC_FEATURES) > 10
+    assert len(CATEGORICAL_FEATURES) == 3
+
+    svc = InfluencerIntelService()
+    sample = svc.inference_df.head(5).copy()
+    preds = svc.batch_predict(sample)
+    assert len(preds) == 5
+    assert (preds["pred_views_median"] > 0).all()
+    assert (preds["pred_views_low80"] <= preds["pred_views_median"]).all()
+    assert (preds["pred_views_median"] <= preds["pred_views_high80"]).all()
