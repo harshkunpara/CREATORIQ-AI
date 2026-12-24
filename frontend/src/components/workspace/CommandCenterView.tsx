@@ -1,9 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, ArrowRight, Bot, CheckCircle2, Loader2, Play, ShieldAlert, Sparkles } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowRightLeft,
+  Bot,
+  CheckCircle2,
+  Loader2,
+  MessageSquareText,
+  Play,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
 import { formatCountCompact, formatINR } from "@/lib/formatters";
-import type { CampaignPlan, ExtractedCampaignConstraints, ObjectiveType } from "@/lib/types";
+import type {
+  CampaignNLReviseResponse,
+  CampaignPlan,
+  ExtractedCampaignConstraints,
+  ObjectiveType,
+  PlanDiffSummary,
+} from "@/lib/types";
 import type { WorkspaceTabId } from "./SidebarNav";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 
@@ -25,10 +42,20 @@ const PRESET_BRIEFS = [
   },
 ];
 
+const REVISION_QUICK_PROMPTS = [
+  "Reduce budget to ₹6,00,000",
+  "Show what happens if budget is reduced by 20%",
+  "Allocate more budget to skincare creators",
+  "Prioritize engagement instead of reach",
+  "Replace the first creator with a better alternative",
+  "Explain why the top creator was selected",
+];
+
 interface CommandCenterViewProps {
   promptText: string;
   onChangePrompt: (v: string) => void;
   activePlan: CampaignPlan | null;
+  lastDiff: PlanDiffSummary | null;
   onPlanGenerated: (plan: CampaignPlan) => void;
   onPlanApproved: (plan: CampaignPlan) => void;
   onNavigate: (tab: WorkspaceTabId) => void;
@@ -40,6 +67,7 @@ interface CommandCenterViewProps {
     max_creator_share_pct?: number;
     risk_tolerance?: "strict" | "moderate" | "permissive";
   }) => Promise<CampaignPlan>;
+  onRunNLRevise: (instruction: string) => Promise<CampaignNLReviseResponse>;
   onApproveCampaign: (campaignId: string, approvedBy: string, note: string) => Promise<CampaignPlan>;
 }
 
@@ -47,11 +75,13 @@ export function CommandCenterView({
   promptText,
   onChangePrompt,
   activePlan,
+  lastDiff,
   onPlanGenerated,
   onPlanApproved,
   onNavigate,
   onRunAnalyze,
   onRunGenerate,
+  onRunNLRevise,
   onApproveCampaign,
 }: CommandCenterViewProps) {
   const [constraintsPreview, setConstraintsPreview] = useState<ExtractedCampaignConstraints | null>(null);
@@ -61,6 +91,12 @@ export function CommandCenterView({
   const [busyStage, setBusyStage] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Natural Language Campaign Revision Copilot state
+  const [revInstruction, setRevInstruction] = useState("");
+  const [revBusy, setRevBusy] = useState(false);
+  const [revError, setRevError] = useState<string | null>(null);
+  const [lastNLResp, setLastNLResp] = useState<CampaignNLReviseResponse | null>(null);
+
   const [approveOpen, setApproveOpen] = useState(false);
   const [approverName, setApproverName] = useState("Marketing Lead");
   const [approvalNote, setApprovalNote] = useState("Verified ML forecasts, risk gates, and INR budget allocation.");
@@ -69,6 +105,7 @@ export function CommandCenterView({
   const handleSubmitBrief = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setLastNLResp(null);
     if (promptText.trim().length < 8) {
       setErrorMsg("Please describe your campaign product, audience, and goal in at least 8 characters.");
       return;
@@ -79,7 +116,6 @@ export function CommandCenterView({
       const analyzed = await onRunAnalyze(promptText);
       setConstraintsPreview(analyzed);
 
-      // Ask clarification ONLY when missing info materially changes the recommendation
       if (analyzed.clarification_needed && !analyzed.budget_explicitly_provided) {
         setBusyStage(null);
         return;
@@ -102,6 +138,7 @@ export function CommandCenterView({
 
   const handleConfirmClarification = async () => {
     setErrorMsg(null);
+    setLastNLResp(null);
     const parsedBudget = Math.max(25000, Number(clarifyBudget) || 1000000);
     try {
       setBusyStage("Running 3 AI Agents & MILP Optimizer with confirmed constraints...");
@@ -120,6 +157,30 @@ export function CommandCenterView({
     }
   };
 
+  const handleSubmitRevision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activePlan) return;
+    setRevError(null);
+    const cleaned = revInstruction.trim();
+    if (cleaned.length < 3) {
+      setRevError("Enter a follow-up revision instruction or question (e.g., 'Reduce budget to ₹6,00,000').");
+      return;
+    }
+
+    setRevBusy(true);
+    try {
+      const resp = await onRunNLRevise(cleaned);
+      setLastNLResp(resp);
+      if (resp.action_type === "recalculate") {
+        setRevInstruction("");
+      }
+    } catch (err) {
+      setRevError(err instanceof Error ? err.message : "Natural-language campaign revision failed.");
+    } finally {
+      setRevBusy(false);
+    }
+  };
+
   const handleConfirmApprove = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePlan?.campaign_id) return;
@@ -135,21 +196,22 @@ export function CommandCenterView({
     }
   };
 
+  const summary = activePlan?.decision_summary;
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">AI Campaign Command Center</h1>
         <p className="text-sm text-muted mt-0.5">
-          Describe your campaign objective in plain language. Three specialist agents + MILP optimization synthesize an
-          explainable, adjustable INR strategy.
+          Describe your campaign objective, then refine, question, and optimize your strategy in natural language.
         </p>
       </div>
 
-      {/* Natural Language Prompt Card */}
+      {/* Initial Natural Language Campaign Brief */}
       <form onSubmit={handleSubmitBrief} className="surface-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="campaign-prompt" className="text-sm font-bold">
-            Campaign Objective &amp; Constraints
+            1. New Campaign Objective &amp; Constraints
           </label>
           <div className="flex flex-wrap gap-1.5">
             {PRESET_BRIEFS.map((p) => (
@@ -180,7 +242,6 @@ export function CommandCenterView({
           className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 text-sm leading-relaxed"
         />
 
-        {/* Compact Policy Controls */}
         <div className="grid gap-4 sm:grid-cols-3 pt-1">
           <div>
             <label htmlFor="max-share-select" className="block text-xs font-semibold text-muted mb-1">
@@ -251,7 +312,7 @@ export function CommandCenterView({
         )}
       </form>
 
-      {/* Targeted Clarification Panel (shown ONLY when essential budget/domain info is missing) */}
+      {/* Targeted Clarification Panel (Initial Brief) */}
       {constraintsPreview?.clarification_needed && !busyStage && (!activePlan || activePlan.constraints.campaign_title !== constraintsPreview.campaign_title) && (
         <div className="surface-card border-amber-500/40 p-5 space-y-3">
           <div className="flex items-center gap-2 text-sm font-bold text-amber-600 dark:text-amber-300">
@@ -289,14 +350,146 @@ export function CommandCenterView({
         </div>
       )}
 
-      {/* Generated Campaign Intelligence Output */}
+      {/* Active Plan Section */}
       {activePlan && (
         <div className="space-y-6">
-          {/* NLU Extracted Constraints + Status */}
-          <div className="surface-card p-6 space-y-4">
+          {/* Natural Language Revision Copilot */}
+          <form onSubmit={handleSubmitRevision} className="surface-card border-violet-500/35 p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MessageSquareText className="h-5 w-5 text-violet-500" aria-hidden="true" />
+                <div>
+                  <h2 className="text-base font-bold">2. Natural Language Campaign Revision Copilot</h2>
+                  <p className="text-xs text-muted">
+                    Adjust budget, exclude/replace creators, emphasize niches, shift objective, or ask for grounded explanations.
+                  </p>
+                </div>
+              </div>
+              {activePlan.applied_excluded_creator_ids && activePlan.applied_excluded_creator_ids.length > 0 && (
+                <span className="rounded-full border border-rose-500/35 bg-rose-500/10 px-3 py-1 text-[11px] font-mono text-rose-500">
+                  Excluded across revisions: {activePlan.applied_excluded_creator_ids.join(", ")}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {REVISION_QUICK_PROMPTS.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setRevInstruction(q)}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium hover:border-violet-500/60 cursor-pointer"
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <label htmlFor="nl-revision-input" className="visually-hidden">
+                Follow-up campaign revision instruction
+              </label>
+              <input
+                id="nl-revision-input"
+                type="text"
+                value={revInstruction}
+                onChange={(e) => setRevInstruction(e.target.value)}
+                placeholder="e.g., Reduce budget to ₹6,00,000 · Replace CR-IN-0001 · Allocate more budget to skincare creators · Explain why CR-IN-0001 was selected"
+                className="flex-1 min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-sm"
+              />
+              <button
+                type="submit"
+                disabled={revBusy}
+                className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
+              >
+                {revBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                <span>{revBusy ? "Re-optimizing..." : "Apply Instruction"}</span>
+              </button>
+            </div>
+
+            {revError && (
+              <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-500">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{revError}</span>
+              </div>
+            )}
+
+            {lastNLResp && (
+              <div className="surface-elevated p-4 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-violet-600 dark:text-violet-300">
+                    Copilot Interpretation ({lastNLResp.action_type}): {lastNLResp.interpretation_summary}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted">{lastNLResp.llm_mode}</span>
+                </div>
+
+                {lastNLResp.clarification_needed && lastNLResp.clarification_questions.length > 0 && (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300 space-y-1">
+                    <p className="font-bold">Clarification Required Before Re-Solving:</p>
+                    {lastNLResp.clarification_questions.map((cq, idx) => (
+                      <p key={idx}>• {cq}</p>
+                    ))}
+                  </div>
+                )}
+
+                {lastNLResp.answer_text && !lastNLResp.clarification_needed && (
+                  <p className="leading-relaxed text-[var(--text-primary)]">{lastNLResp.answer_text}</p>
+                )}
+              </div>
+            )}
+
+            {/* Live Previous vs Updated Plan Diff Card */}
+            {lastDiff && (
+              <div className="rounded-xl border border-blue-500/35 bg-blue-500/8 p-4 space-y-2 text-xs">
+                <div className="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-300">
+                  <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>Plan Revision Diff (Saved as v{activePlan.revision_number})</span>
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
+                    <span className="text-muted block">Budget Change</span>
+                    <span className="font-mono font-bold">
+                      {formatINR(lastDiff.previous_budget_inr)} → {formatINR(lastDiff.new_budget_inr)}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
+                    <span className="text-muted block">Predicted Views Shift</span>
+                    <span className="font-mono font-bold">
+                      {lastDiff.views_delta_median >= 0 ? "+" : ""}
+                      {formatCountCompact(lastDiff.views_delta_median)}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
+                    <span className="text-muted block">Engagements Shift</span>
+                    <span className="font-mono font-bold">
+                      {lastDiff.engagements_delta_median >= 0 ? "+" : ""}
+                      {formatCountCompact(lastDiff.engagements_delta_median)}
+                    </span>
+                  </div>
+                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
+                    <span className="text-muted block">Roster Turnover</span>
+                    <span className="font-mono font-bold">
+                      +{lastDiff.added_creators.length} added / -{lastDiff.removed_creators.length} removed / {lastDiff.retained_creators.length} kept
+                    </span>
+                  </div>
+                </div>
+                <ul className="text-[11px] text-muted space-y-0.5">
+                  {lastDiff.tradeoff_notes.map((n, i) => (
+                    <li key={i}>• {n}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </form>
+
+          {/* Unified Professional Decision Summary */}
+          <div className="surface-card p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-blue-600/15 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-600 dark:text-blue-300">
+                    Unified Decision Summary
+                  </span>
                   <h2 className="text-xl font-bold">{activePlan.constraints.campaign_title}</h2>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase ${
@@ -311,16 +504,25 @@ export function CommandCenterView({
                     NLU: {activePlan.constraints.llm_mode}
                   </span>
                 </div>
-                <p className="text-sm text-muted">{activePlan.executive_summary}</p>
+                <p className="text-sm font-medium mt-1">
+                  {summary?.recommended_decision_headline || activePlan.executive_summary}
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
+                  onClick={() => onNavigate("history")}
+                  className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:border-blue-500/60 cursor-pointer"
+                >
+                  Revision History ({activePlan.revision_number})
+                </button>
+                <button
+                  type="button"
                   onClick={() => onNavigate("optimizer")}
                   className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:border-blue-500/60 cursor-pointer"
                 >
-                  Edit / Recalculate Budget
+                  Optimizer Controls
                 </button>
                 <button
                   type="button"
@@ -334,36 +536,84 @@ export function CommandCenterView({
               </div>
             </div>
 
-            {/* Extracted Constraint Chips */}
+            {/* Portfolio Outcome KPIs */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 text-xs">
               <div className="surface-elevated p-3">
-                <span className="text-muted block">Target Audience</span>
-                <span className="font-bold mt-0.5 block">{activePlan.constraints.target_audience}</span>
-              </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Objective</span>
-                <span className="font-bold mt-0.5 block capitalize">{activePlan.constraints.objective_type}</span>
-              </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Aligned Niches</span>
-                <span className="font-bold mt-0.5 block">{activePlan.constraints.relevant_niches.join(", ")}</span>
-              </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Budget Allocated</span>
+                <span className="text-muted block">Total Budget Allocated</span>
                 <span className="font-bold font-mono mt-0.5 block">
                   {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
                 </span>
+                <span className="text-[11px] text-muted">{activePlan.budget_utilization_pct}% across {activePlan.selected_creators.length} creators</span>
               </div>
               <div className="surface-elevated p-3">
-                <span className="text-muted block">80% Forecast Range</span>
-                <span className="font-bold font-mono mt-0.5 block">
-                  {formatCountCompact(activePlan.expected_views_low80)} – {formatCountCompact(activePlan.expected_views_high80)} views
+                <span className="text-muted block">Expected Views (Median)</span>
+                <span className="font-bold font-mono mt-0.5 block">{formatCountCompact(activePlan.expected_views_median)}</span>
+                <span className="text-[11px] text-muted">Objective: {activePlan.constraints.objective_type}</span>
+              </div>
+              <div className="surface-elevated p-3">
+                <span className="text-muted block">Expected Engagements</span>
+                <span className="font-bold font-mono mt-0.5 block">{formatCountCompact(activePlan.expected_engagements_median)}</span>
+                <span className="text-[11px] text-emerald-500 font-semibold">
+                  +{activePlan.authentic_engagement_lift_vs_most_followed_pct}% vs Most-Followed
                 </span>
               </div>
+              <div className="surface-elevated p-3">
+                <span className="text-muted block">80% CQR Uncertainty Band</span>
+                <span className="font-bold font-mono mt-0.5 block">
+                  {formatCountCompact(activePlan.expected_views_low80)} – {formatCountCompact(activePlan.expected_views_high80)}
+                </span>
+                <span className="text-[11px] text-muted">Avg consistency: {activePlan.avg_authentic_consistency_score}/100</span>
+              </div>
+              <div className="surface-elevated p-3">
+                <span className="text-muted block">Aligned Niches &amp; Audience</span>
+                <span className="font-bold mt-0.5 block">{activePlan.constraints.relevant_niches.slice(0, 2).join(", ")}</span>
+                <span className="text-[11px] text-muted">{activePlan.constraints.target_audience}</span>
+              </div>
             </div>
+
+            {/* Synthesized Three-Agent Verdicts */}
+            {summary && (
+              <div className="grid gap-3 md:grid-cols-3 text-xs">
+                <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-4 space-y-1">
+                  <p className="font-bold text-blue-600 dark:text-blue-300">Trend Scout — Niche Opportunity</p>
+                  <p className="text-muted leading-relaxed">{summary.trend_scout_verdict}</p>
+                </div>
+                <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-4 space-y-1">
+                  <p className="font-bold text-violet-600 dark:text-violet-300">Influencer Intel — ML &amp; CQR Forecast</p>
+                  <p className="text-muted leading-relaxed">{summary.influencer_intel_verdict}</p>
+                  <p className="text-[11px] text-muted">{summary.uncertainty_statement}</p>
+                </div>
+                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-1">
+                  <p className="font-bold text-emerald-600 dark:text-emerald-300">Campaign Auditor — Suitability Gate</p>
+                  <p className="text-muted leading-relaxed">{summary.campaign_auditor_verdict}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Trade-Offs & Limitations Side by Side */}
+            {summary && (
+              <div className="grid gap-4 md:grid-cols-2 text-xs">
+                <div className="surface-elevated p-4 space-y-1.5">
+                  <p className="font-bold">Important Portfolio Trade-Offs</p>
+                  <ul className="space-y-1 text-muted">
+                    {summary.key_tradeoffs.map((t, i) => (
+                      <li key={i}>• {t}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="surface-elevated p-4 space-y-1.5">
+                  <p className="font-bold text-amber-600 dark:text-amber-300">Forecast Risks &amp; Data Limitations</p>
+                  <ul className="space-y-1 text-muted">
+                    {summary.risks_and_limitations.map((r, i) => (
+                      <li key={i}>• {r}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Three Agent Activity Visualization */}
+          {/* Agent Telemetry Trace Cards */}
           <div className="grid gap-4 lg:grid-cols-3">
             {activePlan.agent_traces.map((trace) => (
               <div key={trace.agent_name} className="surface-card p-5 space-y-3">
@@ -424,7 +674,7 @@ export function CommandCenterView({
               onClick={() => onNavigate("recommendations")}
               className="inline-flex items-center gap-1.5 font-bold text-blue-500 hover:underline cursor-pointer"
             >
-              <span>Review {activePlan.selected_creators.length} Recommended Creators &amp; Rejected Alternatives</span>
+              <span>Inspect {activePlan.selected_creators.length} Selected Creators &amp; Rejected Alternatives</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
