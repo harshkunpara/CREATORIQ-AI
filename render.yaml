@@ -3,12 +3,14 @@ services:
     name: creatoriq-ai-backend
     runtime: python
     rootDir: .
-    buildCommand: pip install -r backend/requirements.txt
+    buildCommand: pip install --no-cache-dir -r backend/requirements.txt
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
         value: production
+      - key: PYTHON_VERSION
+        value: "3.14.6"
       - key: CORS_ORIGINS
         sync: false
       - key: GEMINI_API_KEY
