@@ -84,8 +84,8 @@ function WorkspaceShell() {
           setActivePlan(plan);
           refreshMeta();
         })
-        .catch(() => {
-          // Handled via command center if failed
+        .catch((err) => {
+          setBackendError(err instanceof Error ? err.message : "Failed to auto-generate campaign plan.");
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -94,10 +94,15 @@ function WorkspaceShell() {
   const handleQuickSample = async () => {
     setPromptText(DEFAULT_PROMPT);
     setActiveTab("workspace");
-    const plan = await api.generatePlan({ prompt: DEFAULT_PROMPT });
-    setActivePlan(plan);
-    setLastDiff(null);
-    await refreshMeta();
+    try {
+      const plan = await api.generatePlan({ prompt: DEFAULT_PROMPT });
+      setActivePlan(plan);
+      setLastDiff(null);
+      setBackendError(null);
+      await refreshMeta();
+    } catch (err) {
+      setBackendError(err instanceof Error ? err.message : "Failed to generate demo campaign plan.");
+    }
   };
 
   const handleRecalculate = async (payload: {
@@ -107,6 +112,8 @@ function WorkspaceShell() {
     risk_tolerance: "strict" | "moderate" | "permissive";
     excluded_creator_ids: string[];
     deliverable_overrides: Record<string, number>;
+    reset_exclusions?: boolean;
+    manager_instruction?: string;
   }) => {
     if (!activePlan) return;
     const res = await api.recalculatePlan({
@@ -119,19 +126,62 @@ function WorkspaceShell() {
     await refreshMeta();
   };
 
-  const handleExcludeFromRecommendations = async (creatorId: string) => {
+  const handleExcludeFromRecommendations = async (creatorId: string, mode: "exclude" | "replace" = "exclude") => {
     if (!activePlan) return;
+    const priorExcluded = activePlan.applied_excluded_creator_ids || [];
+    const mergedExcluded = Array.from(new Set([...priorExcluded, creatorId]));
     const res = await api.recalculatePlan({
       campaign_id: activePlan.campaign_id,
       base_plan: activePlan,
       new_budget_inr: activePlan.total_budget_inr,
-      max_creator_share_pct: 35,
-      risk_tolerance: "moderate",
-      excluded_creator_ids: [creatorId],
+      objective_type: activePlan.constraints.objective_type,
+      max_creator_share_pct: activePlan.applied_max_creator_share_pct ?? 35,
+      risk_tolerance: activePlan.applied_risk_tolerance ?? "moderate",
+      excluded_creator_ids: mergedExcluded,
+      manager_instruction:
+        mode === "replace"
+          ? `Replace ${creatorId} with optimal available alternative`
+          : `Exclude ${creatorId} from campaign roster`,
     });
     setActivePlan(res.updated_plan);
     setLastDiff(res.diff);
     await refreshMeta();
+  };
+
+  const handlePinFromRecommendations = async (creatorId: string) => {
+    if (!activePlan) return;
+    const priorExcluded = (activePlan.applied_excluded_creator_ids || []).filter((id) => id !== creatorId);
+    const res = await api.recalculatePlan({
+      campaign_id: activePlan.campaign_id,
+      base_plan: activePlan,
+      new_budget_inr: activePlan.total_budget_inr,
+      objective_type: activePlan.constraints.objective_type,
+      max_creator_share_pct: activePlan.applied_max_creator_share_pct ?? 35,
+      risk_tolerance: activePlan.applied_risk_tolerance ?? "moderate",
+      pinned_creator_ids: [creatorId],
+      excluded_creator_ids: priorExcluded,
+      manager_instruction: `Manually reconsider and pin ${creatorId} into portfolio`,
+    });
+    setActivePlan(res.updated_plan);
+    setLastDiff(res.diff);
+    await refreshMeta();
+  };
+
+  const handleNLRevise = async (instruction: string) => {
+    if (!activePlan) {
+      throw new Error("Generate a campaign plan before submitting revision instructions.");
+    }
+    const resp = await api.reviseCampaignNL({
+      campaign_id: activePlan.campaign_id,
+      base_plan: activePlan,
+      instruction,
+    });
+    if (resp.action_type === "recalculate" && resp.recalculate_result) {
+      setActivePlan(resp.recalculate_result.updated_plan);
+      setLastDiff(resp.recalculate_result.diff);
+      await refreshMeta();
+    }
+    return resp;
   };
 
   const handleInspectCreator = (creatorId: string) => {
@@ -142,9 +192,24 @@ function WorkspaceShell() {
   const handleLoadCampaign = async (campaignId: string) => {
     const detail = await api.getCampaignDetail(campaignId);
     setActivePlan(detail.plan);
-    setPromptText(detail.plan.constraints.campaign_title);
+    setPromptText(detail.objective_text || detail.plan.constraints.campaign_title);
     setLastDiff(null);
     setActiveTab("workspace");
+  };
+
+  const handleRevisionRestored = (restoredPlan: CampaignPlan, diff: PlanDiffSummary) => {
+    setActivePlan(restoredPlan);
+    setLastDiff(diff);
+    refreshMeta();
+  };
+
+  const handleDeleteCampaign = async (campaignId: string) => {
+    await api.deleteCampaign(campaignId);
+    if (activePlan?.campaign_id === campaignId) {
+      setActivePlan(null);
+      setLastDiff(null);
+    }
+    await refreshMeta();
   };
 
   return (
@@ -167,7 +232,7 @@ function WorkspaceShell() {
               </span>
               {activePlan && (
                 <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-blue-500/35 bg-blue-500/10 px-3 py-1 font-mono font-semibold text-blue-600 dark:text-blue-300">
-                  {activePlan.campaign_id} · {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
+                  {activePlan.campaign_id} · v{activePlan.revision_number} · {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
                 </span>
               )}
             </div>
@@ -204,6 +269,7 @@ function WorkspaceShell() {
               promptText={promptText}
               onChangePrompt={setPromptText}
               activePlan={activePlan}
+              lastDiff={lastDiff}
               onPlanGenerated={(plan) => {
                 setActivePlan(plan);
                 setLastDiff(null);
@@ -216,6 +282,7 @@ function WorkspaceShell() {
               onNavigate={setActiveTab}
               onRunAnalyze={api.analyzeCampaign}
               onRunGenerate={api.generatePlan}
+              onRunNLRevise={handleNLRevise}
               onApproveCampaign={async (id, by, note) => {
                 const res = await api.approveCampaign(id, by, note);
                 return res.plan;
@@ -228,6 +295,7 @@ function WorkspaceShell() {
               activePlan={activePlan}
               onInspectCreator={handleInspectCreator}
               onExcludeAndRecalculate={handleExcludeFromRecommendations}
+              onPinAndRecalculate={handlePinFromRecommendations}
               onNavigate={setActiveTab}
             />
           )}
@@ -244,6 +312,7 @@ function WorkspaceShell() {
 
           {activeTab === "optimizer" && (
             <BudgetOptimizerView
+              key={`${activePlan?.campaign_id || "none"}-v${activePlan?.revision_number || 0}`}
               activePlan={activePlan}
               lastDiff={lastDiff}
               onRecalculate={handleRecalculate}
@@ -256,7 +325,14 @@ function WorkspaceShell() {
           {activeTab === "reports" && <ReportsExportsView activePlan={activePlan} onNavigate={setActiveTab} />}
 
           {activeTab === "history" && (
-            <CampaignHistoryView history={history} onRefresh={refreshMeta} onLoadCampaign={handleLoadCampaign} />
+            <CampaignHistoryView
+              history={history}
+              activeCampaignId={activePlan?.campaign_id || null}
+              onRefresh={refreshMeta}
+              onLoadCampaign={handleLoadCampaign}
+              onRevisionRestored={handleRevisionRestored}
+              onCampaignDeleted={handleDeleteCampaign}
+            />
           )}
 
           {activeTab === "settings" && <SettingsView />}
