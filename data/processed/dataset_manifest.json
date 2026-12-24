@@ -1,0 +1,91 @@
+{
+  "generated_at_utc": "2026-12-24T21:17:22.950955+00:00",
+  "anonymization_policy": "All creator identifiers replaced with region-indexed IDs (CR-{REGION}-{NNNN}); original channel titles and raw video IDs stripped from processed artifacts.",
+  "sources": [
+    {
+      "name": "YouTube Trending Video Statistics (IN, US, GB 2017-2018)",
+      "origin": "datasnaek/youtube-new (Kaggle) via hammadfarooq-ai/Trending-YouTube-Video-Statistics",
+      "license": "CC0 1.0 Public Domain",
+      "date_range": "2006-07-23 08:24:11+00:00 .. 2018-06-14 01:31:53+00:00"
+    },
+    {
+      "name": "YouTube Trending Video Dataset (IN 2020)",
+      "origin": "rsrishav/youtube-trending-video-dataset (Kaggle) via harshitjain-hj/Youtube-Trend-Analysis",
+      "license": "CC0 1.0 Public Domain",
+      "date_range": "2020-07-23 11:30:37+00:00 .. 2020-10-09 07:32:19+00:00"
+    },
+    {
+      "name": "Dexfluence Indian Creator Index (2026)",
+      "origin": "Shikha180224/dexfluence-indian-creator-index (Hugging Face)",
+      "license": "CC-BY-4.0",
+      "attribution": "Dexfluence (dexfluence.com), Indian Creator Index 2026",
+      "exact_channel_matches": 613
+    }
+  ],
+  "counts": {
+    "total_dedup_posts": 27823,
+    "total_creators": 5073,
+    "creators_with_5plus_posts": 1168,
+    "creators_with_10plus_posts": 618,
+    "regions": {
+      "IN": 19478,
+      "US": 6117,
+      "GB": 2228
+    },
+    "niches": {
+      "Music & Pop Culture": 1166,
+      "Tech & Gadgets": 857,
+      "Entertainment & Cinema": 514,
+      "Comedy & Sketches": 513,
+      "College & Youth Lifestyle": 365,
+      "Skincare & Beauty": 312,
+      "Education & Career": 282,
+      "News & Culture": 200,
+      "Fitness & Wellness": 194,
+      "Gaming & Esports": 194,
+      "Food & Culinary": 159,
+      "Travel & Vlogs": 127,
+      "Fashion & Style": 97,
+      "Finance & Business": 73,
+      "Lifestyle & Pets": 16,
+      "General Lifestyle": 4
+    },
+    "trend_series_rows": 803
+  },
+  "source_cleaning_stats": {
+    "INvideos.csv": {
+      "raw_rows": 37352,
+      "dedup_videos": 16307,
+      "missing_before_clean": {
+        "description": 561
+      }
+    },
+    "USvideos.csv": {
+      "raw_rows": 40949,
+      "dedup_videos": 6351,
+      "missing_before_clean": {
+        "description": 570
+      }
+    },
+    "GBvideos.csv": {
+      "raw_rows": 38916,
+      "dedup_videos": 3272,
+      "missing_before_clean": {
+        "description": 612
+      }
+    },
+    "IN_youtube_trending_data.csv": {
+      "raw_rows": 11230,
+      "dedup_videos": 3172,
+      "missing_before_clean": {
+        "description": 94
+      }
+    }
+  },
+  "limitations": [
+    "Datasets reflect publicly trending videos rather than random non-trending creator uploads; absolute view baselines are higher than average non-trending uploads.",
+    "Follower counts are matched directly to Dexfluence (CC-BY-4.0) for exact channel matches and estimated via a calibrated log-view regression proxy for unmatched channels.",
+    "Commercial integration fees (INR) are explicitly simulated from Dexfluence Q2 2026 Indian Creator Rate Card benchmarks because private brand sponsorship contracts are non-public.",
+    "Historical trending timestamps span 2017-2020; Q2 2026 niche growth rates are anchored to Dexfluence India benchmarks and clearly separated from historical post series."
+  ]
+}
