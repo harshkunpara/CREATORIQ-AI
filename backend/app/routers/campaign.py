@@ -1,4 +1,4 @@
-"""Campaign NLU, planning, recalculation, approval, history, and export routers."""
+"""Campaign NLU, planning, NL revision, recalculation, restore, approval, history, and export routers."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from backend.app.schemas import (
     CampaignAnalyzeRequest,
     CampaignApproveRequest,
     CampaignGenerateRequest,
+    CampaignNLReviseRequest,
+    CampaignNLReviseResponse,
     CampaignPlan,
     CampaignRecalculateRequest,
     CampaignRecalculateResponse,
@@ -19,6 +21,30 @@ from backend.app.services.report_export import generate_campaign_csv, generate_c
 router = APIRouter(prefix="/api/campaign", tags=["campaign"])
 
 CampaignIdPath = Path(..., min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+RevisionIdPath = Path(..., min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+def _load_campaign_for_update(
+    campaign_id: str | None,
+    base_plan: CampaignPlan | None,
+    repo,
+) -> tuple[CampaignPlan, str]:
+    prev_plan: CampaignPlan | None = None
+    prompt_text = ""
+    if campaign_id:
+        record = repo.get_campaign(campaign_id)
+        if record:
+            prev_plan = CampaignPlan.model_validate(record["plan"])
+            prompt_text = record["objective_text"]
+    if prev_plan is None and base_plan is not None:
+        prev_plan = base_plan
+        prompt_text = base_plan.constraints.campaign_title
+    if prev_plan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Campaign not found for revision; provide a valid campaign_id or base_plan.",
+        )
+    return prev_plan, prompt_text
 
 
 @router.post("/analyze", response_model=ExtractedCampaignConstraints)
@@ -54,6 +80,8 @@ def generate_campaign_plan(
     plan_dict = plan.model_dump()
     cid = repo.save_campaign(plan_dict, req.prompt)
     plan.campaign_id = cid
+    plan_dict["campaign_id"] = cid
+    repo.ensure_initial_revision(cid, req.prompt, plan_dict)
     return plan
 
 
@@ -66,32 +94,74 @@ def recalculate_campaign(
     orchestrator = request.app.state.orchestrator
     repo = request.app.state.repo
 
-    prev_plan: CampaignPlan | None = None
-    prompt_text = ""
-    if req.campaign_id:
-        record = repo.get_campaign(req.campaign_id)
-        if record:
-            prev_plan = CampaignPlan.model_validate(record["plan"])
-            prompt_text = record["objective_text"]
-    if prev_plan is None and req.base_plan is not None:
-        prev_plan = req.base_plan
-        prompt_text = req.base_plan.constraints.campaign_title
-    if prev_plan is None:
-        raise HTTPException(status_code=404, detail="Campaign not found for recalculation; provide campaign_id or base_plan.")
-
+    prev_plan, prompt_text = _load_campaign_for_update(req.campaign_id, req.base_plan, repo)
     result = orchestrator.recalculate_plan(prev_plan, req, api_key_override=x_gemini_api_key)
     if result.updated_plan.campaign_id:
         updated_dict = result.updated_plan.model_dump()
         repo.save_campaign(updated_dict, prompt_text or result.updated_plan.constraints.campaign_title)
-        repo.add_revision(
+        rev_id = repo.add_revision(
             campaign_id=result.updated_plan.campaign_id,
             revision_number=result.updated_plan.revision_number,
             prev_budget=result.diff.previous_budget_inr,
             new_budget=result.diff.new_budget_inr,
             diff=result.diff.model_dump(),
             plan=updated_dict,
+            manager_instruction=req.manager_instruction,
         )
+        result.revision_id = rev_id
     return result
+
+
+@router.post("/revise-nl", response_model=CampaignNLReviseResponse)
+def revise_campaign_natural_language(
+    req: CampaignNLReviseRequest,
+    request: Request,
+    x_gemini_api_key: str | None = Header(default=None, max_length=256),
+) -> CampaignNLReviseResponse:
+    orchestrator = request.app.state.orchestrator
+    repo = request.app.state.repo
+
+    prev_plan, prompt_text = _load_campaign_for_update(req.campaign_id, req.base_plan, repo)
+    nl_resp, recalc_req = orchestrator.revise_with_natural_language(
+        prev_plan=prev_plan,
+        instruction=req.instruction,
+        api_key_override=x_gemini_api_key,
+    )
+    if (
+        nl_resp.action_type == "recalculate"
+        and nl_resp.recalculate_result is not None
+        and nl_resp.recalculate_result.updated_plan.campaign_id
+    ):
+        updated_dict = nl_resp.recalculate_result.updated_plan.model_dump()
+        cid = nl_resp.recalculate_result.updated_plan.campaign_id
+        repo.save_campaign(updated_dict, prompt_text or nl_resp.recalculate_result.updated_plan.constraints.campaign_title)
+        rev_id = repo.add_revision(
+            campaign_id=cid,
+            revision_number=nl_resp.recalculate_result.updated_plan.revision_number,
+            prev_budget=nl_resp.recalculate_result.diff.previous_budget_inr,
+            new_budget=nl_resp.recalculate_result.diff.new_budget_inr,
+            diff=nl_resp.recalculate_result.diff.model_dump(),
+            plan=updated_dict,
+            manager_instruction=req.instruction,
+        )
+        nl_resp.recalculate_result.revision_id = rev_id
+    return nl_resp
+
+
+@router.post("/{campaign_id}/restore/{revision_id}", response_model=CampaignRecalculateResponse)
+def restore_campaign_revision(
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+    revision_id: str = RevisionIdPath,
+) -> CampaignRecalculateResponse:
+    repo = request.app.state.repo
+    restored = repo.restore_revision(campaign_id, revision_id)
+    if not restored:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Campaign '{campaign_id}' or revision '{revision_id}' not found.",
+        )
+    return CampaignRecalculateResponse.model_validate(restored)
 
 
 @router.get("/history")
