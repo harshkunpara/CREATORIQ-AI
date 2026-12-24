@@ -393,8 +393,11 @@ def run_pipeline() -> None:
             f_src = "dexfluence_matched"
             fake_pct = float(match.get("fake_followers_pct", 0.0) or 0.0)
         else:
-            log_f = float(intercept + slope * math.log10(max(1000.0, float(row["median_views"]))))
-            est_f = int(max(5_000, min(50_000_000, round(10 ** log_f, -2))))
+            # Continuous power-law calibration mapping trending post median views to subscriber tiers,
+            # anchored seamlessly to Dexfluence matched channels at the upper tail (1.2M+ views -> Mega).
+            log_v = math.log10(max(2_000.0, float(row["median_views"])))
+            log_f = 3.85 + 1.25 * (log_v - 4.0)
+            est_f = int(max(3_000, min(40_000_000, round(10 ** log_f, -2))))
             f_src = "view_calibrated_proxy"
             fake_pct = float("nan")
 

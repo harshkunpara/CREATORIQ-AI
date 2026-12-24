@@ -1,0 +1,236 @@
+{
+  "dataset_summary": {
+    "total_dedup_posts": 27823,
+    "total_creators": 5073,
+    "eligible_sequential_posts": 20257,
+    "splits": {
+      "total_eligible_posts": 20257,
+      "train_count": 13167,
+      "calibration_count": 3038,
+      "test_count": 4052,
+      "train_period": "2017-11-12 to 2018-04-06",
+      "calibration_period": "2018-04-06 to 2018-05-18",
+      "test_period": "2018-05-18 to 2020-10-09"
+    }
+  },
+  "check_1_chronological_models": {
+    "primary_model": "XGBoost Regressor",
+    "models": {
+      "Ridge Regression": {
+        "log_mae": 0.6814,
+        "log_rmse": 0.9052,
+        "r2_log": 0.5731,
+        "raw_mae": 1352977.1,
+        "raw_rmse": 6698147.0,
+        "median_ape_pct": 46.05
+      },
+      "Random Forest": {
+        "log_mae": 0.7068,
+        "log_rmse": 0.9466,
+        "r2_log": 0.5332,
+        "raw_mae": 1333404.4,
+        "raw_rmse": 6376682.5,
+        "median_ape_pct": 47.32
+      },
+      "HistGradientBoosting": {
+        "log_mae": 0.6931,
+        "log_rmse": 0.9261,
+        "r2_log": 0.5532,
+        "raw_mae": 1302786.5,
+        "raw_rmse": 6407443.4,
+        "median_ape_pct": 46.71
+      },
+      "XGBoost Regressor": {
+        "log_mae": 0.6763,
+        "log_rmse": 0.9022,
+        "r2_log": 0.576,
+        "raw_mae": 1307993.6,
+        "raw_rmse": 6320651.6,
+        "median_ape_pct": 46.89
+      }
+    },
+    "engagements_model_metrics": {
+      "log_mae": 0.8256,
+      "log_rmse": 1.12,
+      "r2_log": 0.6701,
+      "raw_mae": 67012.7,
+      "raw_rmse": 500209.6,
+      "median_ape_pct": 51.8
+    },
+    "feature_importance": [
+      {
+        "feature": "hist_log_views_mean",
+        "importance": 0.3494,
+        "std": 0.0071
+      },
+      {
+        "feature": "hist_log_views_ewma",
+        "importance": 0.0706,
+        "std": 0.003
+      },
+      {
+        "feature": "days_since_last_post",
+        "importance": 0.0227,
+        "std": 0.0036
+      },
+      {
+        "feature": "hist_log_views_median",
+        "importance": 0.0171,
+        "std": 0.0015
+      },
+      {
+        "feature": "hist_log_eng_recent3",
+        "importance": 0.0142,
+        "std": 0.0014
+      },
+      {
+        "feature": "description_len",
+        "importance": 0.0133,
+        "std": 0.0016
+      },
+      {
+        "feature": "hist_log_views_last",
+        "importance": 0.0128,
+        "std": 0.002
+      },
+      {
+        "feature": "hist_log_views_std",
+        "importance": 0.0097,
+        "std": 0.0016
+      },
+      {
+        "feature": "category_name",
+        "importance": 0.0086,
+        "std": 0.0013
+      },
+      {
+        "feature": "hist_log_eng_mean",
+        "importance": 0.0085,
+        "std": 0.0013
+      },
+      {
+        "feature": "hist_eng_rate_std",
+        "importance": 0.0073,
+        "std": 0.0016
+      },
+      {
+        "feature": "hist_post_count",
+        "importance": 0.0061,
+        "std": 0.0004
+      }
+    ]
+  },
+  "check_2_baseline_comparison": {
+    "primary_ml": {
+      "log_mae": 0.6763,
+      "log_rmse": 0.9022,
+      "raw_mae": 1307993.6,
+      "raw_rmse": 6320651.6,
+      "median_ape_pct": 46.89
+    },
+    "creator_recent_average": {
+      "log_mae": 0.6479,
+      "log_rmse": 0.9193,
+      "raw_mae": 1359756.1,
+      "raw_rmse": 6586123.3,
+      "median_ape_pct": 41.98
+    },
+    "llm_baseline": {
+      "mode": "offline_prompt_proxy",
+      "sample_size": 4052,
+      "note": "GEMINI_API_KEY not set in environment; evaluated transparent uncalibrated niche-anchor prompt proxy.",
+      "metrics": {
+        "log_mae": 1.065,
+        "log_rmse": 1.3378,
+        "raw_mae": 1628225.3,
+        "raw_rmse": 6933263.6,
+        "median_ape_pct": 72.12
+      }
+    },
+    "ml_vs_recent_avg_log_rmse_improvement_pct": 1.86,
+    "ml_vs_recent_avg_log_mae_improvement_pct": -4.38
+  },
+  "check_3_interval_calibration": {
+    "overall": {
+      "margin_80_log": 0.1038,
+      "margin_90_log": 0.1246,
+      "empirical_coverage_80_pct": 77.74,
+      "empirical_coverage_90_pct": 88.57
+    },
+    "by_history_depth": [
+      {
+        "bucket": "2-4 prior posts",
+        "sample_count": 835,
+        "empirical_80_pct": 78.32,
+        "empirical_90_pct": 88.98
+      },
+      {
+        "bucket": "5-9 prior posts",
+        "sample_count": 583,
+        "empirical_80_pct": 76.16,
+        "empirical_90_pct": 86.11
+      },
+      {
+        "bucket": "10+ prior posts",
+        "sample_count": 2634,
+        "empirical_80_pct": 77.9,
+        "empirical_90_pct": 88.99
+      }
+    ]
+  },
+  "check_4_budget_selection_benchmark": {
+    "budget_10_lakh": {
+      "budget_inr": 1000000,
+      "most_followed_baseline": {
+        "creators": 1,
+        "total_spend_inr": 1000000,
+        "expected_views": 734563,
+        "expected_authentic_engagements": 4693,
+        "risk_flagged_count": 0
+      },
+      "creatoriq_optimized": {
+        "creators": 13,
+        "total_spend_inr": 993000,
+        "expected_views": 1702626,
+        "expected_authentic_engagements": 170805,
+        "risk_flagged_count": 1
+      },
+      "authentic_engagement_lift_pct": 3539.6
+    },
+    "budget_6_lakh": {
+      "budget_inr": 600000,
+      "most_followed_baseline": {
+        "creators": 1,
+        "total_spend_inr": 600000,
+        "expected_views": 456704,
+        "expected_authentic_engagements": 3268,
+        "risk_flagged_count": 1
+      },
+      "creatoriq_optimized": {
+        "creators": 9,
+        "total_spend_inr": 581000,
+        "expected_views": 1039813,
+        "expected_authentic_engagements": 106390,
+        "risk_flagged_count": 1
+      },
+      "authentic_engagement_lift_pct": 3155.5
+    },
+    "pricing_disclaimer": "Creator integration fees in INR are simulated from Dexfluence Q2 2026 India Rate Card benchmarks (CC-BY-4.0)."
+  },
+  "limitations": [
+    "Datasets reflect publicly trending videos rather than random non-trending creator uploads; absolute view baselines are higher than average non-trending uploads.",
+    "Follower counts are matched directly to Dexfluence (CC-BY-4.0) for exact channel matches and estimated via a calibrated log-view regression proxy for unmatched channels.",
+    "Commercial integration fees (INR) are explicitly simulated from Dexfluence Q2 2026 Indian Creator Rate Card benchmarks because private brand sponsorship contracts are non-public.",
+    "Historical trending timestamps span 2017-2020; Q2 2026 niche growth rates are anchored to Dexfluence India benchmarks and clearly separated from historical post series.",
+    "Recent-average and ML models rely on at least 2 prior trending posts; cold-start creators with <2 posts fall back to niche/tier priors with wider uncertainty."
+  ],
+  "reproducibility": {
+    "random_seed": 42,
+    "scripts": [
+      "data/fetch_and_clean.py",
+      "ml/train_influencer_intel.py",
+      "ml/train_auditor.py",
+      "ml/evaluate_encode_checks.py"
+    ]
+  }
+}

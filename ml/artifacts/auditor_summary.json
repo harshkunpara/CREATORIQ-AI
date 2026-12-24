@@ -1,0 +1,20 @@
+{
+  "distribution": {
+    "INSUFFICIENT_EVIDENCE": 3656,
+    "LOW_RISK": 1046,
+    "ELEVATED_RISK_SIGNAL": 304,
+    "HIGH_RISK_SIGNAL": 67
+  },
+  "features": [
+    "log_median_views",
+    "median_eng_rate",
+    "mean_like_rate",
+    "mean_comment_rate",
+    "comment_to_like_ratio",
+    "views_cv",
+    "max_to_median_ratio",
+    "disabled_rate",
+    "eng_rate_peer_z",
+    "comment_like_peer_z"
+  ]
+}

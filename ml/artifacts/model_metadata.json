@@ -1,0 +1,284 @@
+{
+  "best_model_name": "XGBoost Regressor",
+  "feature_columns": [
+    "hist_post_count",
+    "hist_log_views_mean",
+    "hist_log_views_median",
+    "hist_log_views_std",
+    "hist_log_views_last",
+    "hist_log_views_ewma",
+    "hist_log_views_recent3",
+    "hist_views_trend_slope",
+    "hist_log_eng_mean",
+    "hist_log_eng_recent3",
+    "hist_eng_rate_mean",
+    "hist_eng_rate_std",
+    "days_since_last_post",
+    "hist_max_to_median_views",
+    "title_len",
+    "tag_count",
+    "description_len",
+    "has_description",
+    "title_has_question",
+    "title_has_number",
+    "publish_hour",
+    "publish_dayofweek",
+    "publish_month",
+    "region",
+    "category_name",
+    "niche"
+  ],
+  "numeric_features": [
+    "hist_post_count",
+    "hist_log_views_mean",
+    "hist_log_views_median",
+    "hist_log_views_std",
+    "hist_log_views_last",
+    "hist_log_views_ewma",
+    "hist_log_views_recent3",
+    "hist_views_trend_slope",
+    "hist_log_eng_mean",
+    "hist_log_eng_recent3",
+    "hist_eng_rate_mean",
+    "hist_eng_rate_std",
+    "days_since_last_post",
+    "hist_max_to_median_views",
+    "title_len",
+    "tag_count",
+    "description_len",
+    "has_description",
+    "title_has_question",
+    "title_has_number",
+    "publish_hour",
+    "publish_dayofweek",
+    "publish_month"
+  ],
+  "categorical_features": [
+    "region",
+    "category_name",
+    "niche"
+  ],
+  "splits": {
+    "total_eligible_posts": 20257,
+    "train_count": 13167,
+    "calibration_count": 3038,
+    "test_count": 4052,
+    "train_period": "2017-11-12 to 2018-04-06",
+    "calibration_period": "2018-04-06 to 2018-05-18",
+    "test_period": "2018-05-18 to 2020-10-09"
+  },
+  "calibration_metrics": {
+    "Ridge Regression": {
+      "log_mae": 0.6696,
+      "log_rmse": 0.8994,
+      "r2_log": 0.5935,
+      "raw_mae": 944502.8,
+      "raw_rmse": 4531816.2,
+      "median_ape_pct": 46.95
+    },
+    "Random Forest": {
+      "log_mae": 0.6559,
+      "log_rmse": 0.8952,
+      "r2_log": 0.5972,
+      "raw_mae": 937507.0,
+      "raw_rmse": 4650674.3,
+      "median_ape_pct": 44.3
+    },
+    "HistGradientBoosting": {
+      "log_mae": 0.6433,
+      "log_rmse": 0.8753,
+      "r2_log": 0.615,
+      "raw_mae": 925184.4,
+      "raw_rmse": 4661880.1,
+      "median_ape_pct": 44.71
+    },
+    "XGBoost Regressor": {
+      "log_mae": 0.6424,
+      "log_rmse": 0.8735,
+      "r2_log": 0.6166,
+      "raw_mae": 923682.2,
+      "raw_rmse": 4619051.5,
+      "median_ape_pct": 44.57
+    }
+  },
+  "test_metrics": {
+    "Ridge Regression": {
+      "log_mae": 0.6814,
+      "log_rmse": 0.9052,
+      "r2_log": 0.5731,
+      "raw_mae": 1352977.1,
+      "raw_rmse": 6698147.0,
+      "median_ape_pct": 46.05
+    },
+    "Random Forest": {
+      "log_mae": 0.7068,
+      "log_rmse": 0.9466,
+      "r2_log": 0.5332,
+      "raw_mae": 1333404.4,
+      "raw_rmse": 6376682.5,
+      "median_ape_pct": 47.32
+    },
+    "HistGradientBoosting": {
+      "log_mae": 0.6931,
+      "log_rmse": 0.9261,
+      "r2_log": 0.5532,
+      "raw_mae": 1302786.5,
+      "raw_rmse": 6407443.4,
+      "median_ape_pct": 46.71
+    },
+    "XGBoost Regressor": {
+      "log_mae": 0.6763,
+      "log_rmse": 0.9022,
+      "r2_log": 0.576,
+      "raw_mae": 1307993.6,
+      "raw_rmse": 6320651.6,
+      "median_ape_pct": 46.89
+    }
+  },
+  "engagements_test_metrics": {
+    "log_mae": 0.8256,
+    "log_rmse": 1.12,
+    "r2_log": 0.6701,
+    "raw_mae": 67012.7,
+    "raw_rmse": 500209.6,
+    "median_ape_pct": 51.8
+  },
+  "interval_calibration": {
+    "margin_80_log": 0.1038,
+    "margin_90_log": 0.1246,
+    "empirical_coverage_80_pct": 77.74,
+    "empirical_coverage_90_pct": 88.57
+  },
+  "feature_importance": [
+    {
+      "feature": "hist_log_views_mean",
+      "importance": 0.3494,
+      "std": 0.0071
+    },
+    {
+      "feature": "hist_log_views_ewma",
+      "importance": 0.0706,
+      "std": 0.003
+    },
+    {
+      "feature": "days_since_last_post",
+      "importance": 0.0227,
+      "std": 0.0036
+    },
+    {
+      "feature": "hist_log_views_median",
+      "importance": 0.0171,
+      "std": 0.0015
+    },
+    {
+      "feature": "hist_log_eng_recent3",
+      "importance": 0.0142,
+      "std": 0.0014
+    },
+    {
+      "feature": "description_len",
+      "importance": 0.0133,
+      "std": 0.0016
+    },
+    {
+      "feature": "hist_log_views_last",
+      "importance": 0.0128,
+      "std": 0.002
+    },
+    {
+      "feature": "hist_log_views_std",
+      "importance": 0.0097,
+      "std": 0.0016
+    },
+    {
+      "feature": "category_name",
+      "importance": 0.0086,
+      "std": 0.0013
+    },
+    {
+      "feature": "hist_log_eng_mean",
+      "importance": 0.0085,
+      "std": 0.0013
+    },
+    {
+      "feature": "hist_eng_rate_std",
+      "importance": 0.0073,
+      "std": 0.0016
+    },
+    {
+      "feature": "hist_post_count",
+      "importance": 0.0061,
+      "std": 0.0004
+    },
+    {
+      "feature": "hist_eng_rate_mean",
+      "importance": 0.0056,
+      "std": 0.0016
+    },
+    {
+      "feature": "title_len",
+      "importance": 0.005,
+      "std": 0.0011
+    },
+    {
+      "feature": "region",
+      "importance": 0.005,
+      "std": 0.0008
+    },
+    {
+      "feature": "publish_hour",
+      "importance": 0.0045,
+      "std": 0.0011
+    },
+    {
+      "feature": "hist_log_views_recent3",
+      "importance": 0.0036,
+      "std": 0.0006
+    },
+    {
+      "feature": "hist_max_to_median_views",
+      "importance": 0.003,
+      "std": 0.0006
+    },
+    {
+      "feature": "title_has_number",
+      "importance": 0.0027,
+      "std": 0.0006
+    },
+    {
+      "feature": "tag_count",
+      "importance": 0.0026,
+      "std": 0.0008
+    },
+    {
+      "feature": "hist_views_trend_slope",
+      "importance": 0.0023,
+      "std": 0.001
+    },
+    {
+      "feature": "niche",
+      "importance": 0.0022,
+      "std": 0.0007
+    },
+    {
+      "feature": "publish_dayofweek",
+      "importance": 0.0014,
+      "std": 0.0004
+    },
+    {
+      "feature": "title_has_question",
+      "importance": 0.0001,
+      "std": 0.0002
+    },
+    {
+      "feature": "has_description",
+      "importance": 0.0,
+      "std": 0.0
+    },
+    {
+      "feature": "publish_month",
+      "importance": 0.0,
+      "std": 0.0
+    }
+  ]
+}
