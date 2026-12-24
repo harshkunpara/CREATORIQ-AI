@@ -54,6 +54,7 @@ def verify_database() -> None:
         },
     }
     cid = repo.save_campaign(sample_plan, "Supabase smoke verification brief")
+    rev1_id = repo.ensure_initial_revision(cid, "Supabase smoke verification brief", sample_plan)
     sample_plan["revision_number"] = 2
     sample_plan["total_budget_inr"] = 600_000
     repo.save_campaign(sample_plan, "Supabase smoke verification brief")
@@ -64,13 +65,16 @@ def verify_database() -> None:
         new_budget=600_000,
         diff={"budget_delta_inr": -400_000},
         plan=sample_plan,
+        manager_instruction="Reduce budget to 6L",
     )
+    restored = repo.restore_revision(cid, rev1_id)
+    assert restored is not None and restored["updated_plan"]["revision_number"] == 3
     approved = repo.approve_campaign(cid, "DB Verifier", "Automated smoke check")
     assert approved is not None
     assert approved["status"] == "approved"
-    assert len(approved["revisions"]) == 1
-    assert approved["revisions"][0]["new_budget_inr"] == 600_000
-    print(f"[db-verify] Campaign + Revision + Approval round-trip verified ({cid}).")
+    assert len(approved["revisions"]) == 3
+    assert approved["revisions"][1]["new_budget_inr"] == 600_000
+    print(f"[db-verify] Campaign + Revision + Restore + Approval round-trip verified ({cid}).")
 
     deleted = repo.delete_campaign(cid)
     assert deleted is True
