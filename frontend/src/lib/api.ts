@@ -1,7 +1,9 @@
 import type {
   AppSettings,
   AuditorResponse,
+  CampaignDetailResponse,
   CampaignHistorySummary,
+  CampaignNLReviseResponse,
   CampaignPlan,
   CampaignRecalculateResponse,
   CreatorDetailResponse,
@@ -45,6 +47,7 @@ export const api = {
       status: string;
       service: string;
       database_backend: string;
+      database_status?: string;
       primary_ml_model: string;
       total_creators_loaded: number;
       total_dedup_posts: number;
@@ -78,14 +81,32 @@ export const api = {
     pinned_creator_ids?: string[];
     excluded_creator_ids?: string[];
     deliverable_overrides?: Record<string, number>;
+    priority_niches?: string[];
+    reset_exclusions?: boolean;
+    manager_instruction?: string;
   }) =>
     apiFetch<CampaignRecalculateResponse>("/api/campaign/recalculate", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
 
+  reviseCampaignNL: (payload: {
+    campaign_id?: string | null;
+    base_plan?: CampaignPlan | null;
+    instruction: string;
+  }) =>
+    apiFetch<CampaignNLReviseResponse>("/api/campaign/revise-nl", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  restoreRevision: (campaignId: string, revisionId: string) =>
+    apiFetch<CampaignRecalculateResponse>(`/api/campaign/${campaignId}/restore/${revisionId}`, {
+      method: "POST",
+    }),
+
   approveCampaign: (campaignId: string, approvedBy: string, approvalNote: string) =>
-    apiFetch<{ id: string; status: string; plan: CampaignPlan }>(`/api/campaign/${campaignId}/approve`, {
+    apiFetch<CampaignDetailResponse>(`/api/campaign/${campaignId}/approve`, {
       method: "POST",
       body: JSON.stringify({ approved_by: approvedBy, approval_note: approvalNote }),
     }),
@@ -94,7 +115,7 @@ export const api = {
     apiFetch<{ campaigns: CampaignHistorySummary[]; count: number }>("/api/campaign/history"),
 
   getCampaignDetail: (campaignId: string) =>
-    apiFetch<{ id: string; status: string; plan: CampaignPlan; revisions: unknown[] }>(`/api/campaign/${campaignId}`),
+    apiFetch<CampaignDetailResponse>(`/api/campaign/${campaignId}`),
 
   deleteCampaign: (campaignId: string) =>
     apiFetch<{ status: string; campaign_id: string }>(`/api/campaign/${campaignId}`, {
