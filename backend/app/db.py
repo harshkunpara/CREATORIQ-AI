@@ -147,6 +147,7 @@ class CampaignRepository:
                         id TEXT PRIMARY KEY,
                         campaign_id TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
                         revision_number INTEGER NOT NULL,
+                        manager_instruction TEXT NOT NULL DEFAULT '',
                         previous_budget_inr INTEGER NOT NULL,
                         new_budget_inr INTEGER NOT NULL,
                         change_summary TEXT NOT NULL,
@@ -183,6 +184,8 @@ class CampaignRepository:
                     conn.execute("ALTER TABLE campaign_revisions RENAME COLUMN change_summary_json TO change_summary;")
                 if "plan_json" in rev_cols and "plan_payload" not in rev_cols:
                     conn.execute("ALTER TABLE campaign_revisions RENAME COLUMN plan_json TO plan_payload;")
+                if "manager_instruction" not in rev_cols:
+                    conn.execute("ALTER TABLE campaign_revisions ADD COLUMN manager_instruction TEXT NOT NULL DEFAULT '';")
 
                 conn.execute(
                     """
@@ -281,12 +284,14 @@ class CampaignRepository:
                             id TEXT PRIMARY KEY,
                             campaign_id TEXT NOT NULL REFERENCES public.campaigns(id) ON DELETE CASCADE,
                             revision_number INTEGER NOT NULL,
+                            manager_instruction TEXT NOT NULL DEFAULT '',
                             previous_budget_inr BIGINT NOT NULL,
                             new_budget_inr BIGINT NOT NULL,
                             change_summary JSONB NOT NULL,
                             plan_payload JSONB NOT NULL,
                             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                         );
+                        ALTER TABLE public.campaign_revisions ADD COLUMN IF NOT EXISTS manager_instruction TEXT NOT NULL DEFAULT '';
 
                         CREATE TABLE IF NOT EXISTS public.app_settings (
                             id TEXT PRIMARY KEY DEFAULT 'default',
@@ -761,9 +766,11 @@ class CampaignRepository:
         new_budget: int,
         diff: dict[str, Any],
         plan: dict[str, Any],
+        manager_instruction: str = "",
     ) -> str:
         rev_id = f"REV-{uuid.uuid4().hex[:8].upper()}"
         now = _now_iso()
+        instr = (manager_instruction or "").strip()[:1000]
         diff_str = json.dumps(diff)
         plan_str = json.dumps(plan)
 
@@ -773,12 +780,12 @@ class CampaignRepository:
                     conn.execute(
                         """
                         INSERT INTO campaign_revisions (
-                            id, campaign_id, revision_number, previous_budget_inr,
-                            new_budget_inr, change_summary, plan_payload, created_at
+                            id, campaign_id, revision_number, manager_instruction,
+                            previous_budget_inr, new_budget_inr, change_summary, plan_payload, created_at
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
-                        (rev_id, campaign_id, revision_number, prev_budget, new_budget, diff_str, plan_str, now),
+                        (rev_id, campaign_id, revision_number, instr, prev_budget, new_budget, diff_str, plan_str, now),
                     )
             except sqlite3.Error as exc:
                 logger.exception("SQLite add_revision failed (%s)", type(exc).__name__)
@@ -790,18 +797,133 @@ class CampaignRepository:
                         cur.execute(
                             """
                             INSERT INTO public.campaign_revisions (
-                                id, campaign_id, revision_number, previous_budget_inr,
-                                new_budget_inr, change_summary, plan_payload, created_at
+                                id, campaign_id, revision_number, manager_instruction,
+                                previous_budget_inr, new_budget_inr, change_summary, plan_payload, created_at
                             )
-                            VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)
                             """,
-                            (rev_id, campaign_id, revision_number, prev_budget, new_budget, diff_str, plan_str, now),
+                            (rev_id, campaign_id, revision_number, instr, prev_budget, new_budget, diff_str, plan_str, now),
                         )
                     conn.commit()
                 except Exception as exc:
                     logger.error("PostgreSQL add_revision failed (%s)", type(exc).__name__)
                     raise DatabaseError(f"Failed to record campaign revision in PostgreSQL ({type(exc).__name__}).") from exc
         return rev_id
+
+    def ensure_initial_revision(self, campaign_id: str, prompt_text: str, plan: dict[str, Any]) -> str:
+        """Persist the immutable baseline v1 campaign snapshot cleanly if not yet recorded."""
+        existing = self.get_campaign(campaign_id)
+        if existing and existing.get("revisions"):
+            for r in existing["revisions"]:
+                if int(r.get("revision_number", 0)) == 1 and r.get("revision_id"):
+                    return str(r["revision_id"])
+
+        budget = int(plan.get("total_budget_inr", 0))
+        alloc = int(plan.get("total_allocated_inr", 0))
+        views_med = int(plan.get("expected_views_median", 0))
+        eng_med = int(plan.get("expected_engagements_median", 0))
+        allocs = [
+            {
+                "creator_id": c.get("creator_id", ""),
+                "display_label": c.get("display_label", ""),
+                "primary_niche": c.get("primary_niche", ""),
+                "tier": c.get("tier", ""),
+                "deliverables": int(c.get("deliverables", 1)),
+                "allocated_inr": int(c.get("allocated_inr", 0)),
+                "budget_share_pct": float(c.get("budget_share_pct", 0.0)),
+                "predicted_views_median": int(c.get("predicted_views_median", 0)),
+                "predicted_engagements_median": int(c.get("predicted_engagements_median", 0)),
+            }
+            for c in plan.get("selected_creators", [])
+        ]
+        diff = {
+            "previous_budget_inr": budget,
+            "new_budget_inr": budget,
+            "budget_delta_inr": 0,
+            "previous_allocated_inr": alloc,
+            "new_allocated_inr": alloc,
+            "previous_views_median": views_med,
+            "new_views_median": views_med,
+            "views_delta_median": 0,
+            "previous_engagements_median": eng_med,
+            "new_engagements_median": eng_med,
+            "engagements_delta_median": 0,
+            "added_creators": [a["creator_id"] for a in allocs],
+            "removed_creators": [],
+            "retained_creators": [],
+            "previous_allocations": [],
+            "new_allocations": allocs,
+            "tradeoff_notes": ["Original baseline campaign plan generated and preserved as Revision v1."],
+        }
+        return self.add_revision(
+            campaign_id=campaign_id,
+            revision_number=int(plan.get("revision_number", 1)),
+            prev_budget=budget,
+            new_budget=budget,
+            diff=diff,
+            plan=plan,
+            manager_instruction=f"Initial campaign brief: {prompt_text[:240]}",
+        )
+
+    def get_revision_snapshot(self, campaign_id: str, revision_id: str) -> Optional[dict[str, Any]]:
+        if self.backend_kind == "sqlite":
+            try:
+                with self._connect_sqlite() as conn:
+                    row = conn.execute(
+                        """
+                        SELECT id, campaign_id, revision_number, manager_instruction,
+                               previous_budget_inr, new_budget_inr, change_summary, plan_payload, created_at
+                        FROM campaign_revisions
+                        WHERE campaign_id = ? AND id = ?
+                        """,
+                        (campaign_id, revision_id),
+                    ).fetchone()
+                    if not row:
+                        return None
+                    return {
+                        "revision_id": row["id"],
+                        "campaign_id": row["campaign_id"],
+                        "revision_number": int(row["revision_number"]),
+                        "manager_instruction": row["manager_instruction"],
+                        "previous_budget_inr": int(row["previous_budget_inr"]),
+                        "new_budget_inr": int(row["new_budget_inr"]),
+                        "change_summary": _parse_json_value(row["change_summary"]),
+                        "plan": _parse_json_value(row["plan_payload"]),
+                        "created_at": row["created_at"],
+                    }
+            except sqlite3.Error as exc:
+                logger.exception("SQLite get_revision_snapshot failed (%s)", type(exc).__name__)
+                raise DatabaseError(f"Failed to retrieve revision snapshot ({type(exc).__name__}).") from exc
+
+        with self._connect_postgres() as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        SELECT id, campaign_id, revision_number, manager_instruction,
+                               previous_budget_inr, new_budget_inr, change_summary, plan_payload, created_at
+                        FROM public.campaign_revisions
+                        WHERE campaign_id = %s AND id = %s
+                        """,
+                        (campaign_id, revision_id),
+                    )
+                    row = cur.fetchone()
+                    if not row:
+                        return None
+                    return {
+                        "revision_id": row[0],
+                        "campaign_id": row[1],
+                        "revision_number": int(row[2]),
+                        "manager_instruction": str(row[3] or ""),
+                        "previous_budget_inr": int(row[4]),
+                        "new_budget_inr": int(row[5]),
+                        "change_summary": _parse_json_value(row[6]),
+                        "plan": _parse_json_value(row[7]),
+                        "created_at": row[8].isoformat() if hasattr(row[8], "isoformat") else str(row[8]),
+                    }
+            except Exception as exc:
+                logger.error("PostgreSQL get_revision_snapshot failed (%s)", type(exc).__name__)
+                raise DatabaseError(f"Failed to retrieve revision snapshot from PostgreSQL ({type(exc).__name__}).") from exc
 
     def approve_campaign(self, campaign_id: str, approved_by: str, approval_note: str) -> Optional[dict[str, Any]]:
         item = self.get_campaign(campaign_id)
@@ -853,7 +975,8 @@ class CampaignRepository:
                         return None
                     revs = conn.execute(
                         """
-                        SELECT revision_number, previous_budget_inr, new_budget_inr, change_summary, created_at
+                        SELECT id, campaign_id, revision_number, manager_instruction,
+                               previous_budget_inr, new_budget_inr, change_summary, created_at
                         FROM campaign_revisions
                         WHERE campaign_id = ?
                         ORDER BY revision_number DESC, created_at DESC
@@ -878,7 +1001,10 @@ class CampaignRepository:
                         "plan": _parse_json_value(row["plan_payload"]),
                         "revisions": [
                             {
+                                "revision_id": r["id"],
+                                "campaign_id": r["campaign_id"],
                                 "revision_number": r["revision_number"],
+                                "manager_instruction": r["manager_instruction"],
                                 "previous_budget_inr": r["previous_budget_inr"],
                                 "new_budget_inr": r["new_budget_inr"],
                                 "change_summary": _parse_json_value(r["change_summary"]),
@@ -909,7 +1035,8 @@ class CampaignRepository:
                         return None
                     cur.execute(
                         """
-                        SELECT revision_number, previous_budget_inr, new_budget_inr, change_summary, created_at
+                        SELECT id, campaign_id, revision_number, manager_instruction,
+                               previous_budget_inr, new_budget_inr, change_summary, created_at
                         FROM public.campaign_revisions
                         WHERE campaign_id = %s
                         ORDER BY revision_number DESC, created_at DESC
@@ -935,11 +1062,14 @@ class CampaignRepository:
                         "updated_at": row[14].isoformat() if hasattr(row[14], "isoformat") else str(row[14]),
                         "revisions": [
                             {
-                                "revision_number": int(rv[0]),
-                                "previous_budget_inr": int(rv[1]),
-                                "new_budget_inr": int(rv[2]),
-                                "change_summary": _parse_json_value(rv[3]),
-                                "created_at": rv[4].isoformat() if hasattr(rv[4], "isoformat") else str(rv[4]),
+                                "revision_id": rv[0],
+                                "campaign_id": rv[1],
+                                "revision_number": int(rv[2]),
+                                "manager_instruction": str(rv[3] or ""),
+                                "previous_budget_inr": int(rv[4]),
+                                "new_budget_inr": int(rv[5]),
+                                "change_summary": _parse_json_value(rv[6]),
+                                "created_at": rv[7].isoformat() if hasattr(rv[7], "isoformat") else str(rv[7]),
                             }
                             for rv in revs
                         ],
@@ -1054,3 +1184,92 @@ class CampaignRepository:
             except Exception as exc:
                 logger.error("PostgreSQL delete_campaign failed (%s)", type(exc).__name__)
                 raise DatabaseError(f"Failed to delete campaign in PostgreSQL ({type(exc).__name__}).") from exc
+
+    def restore_revision(self, campaign_id: str, revision_id: str) -> Optional[dict[str, Any]]:
+        """
+        Restore a previously saved revision snapshot non-destructively by appending a new forward
+        revision (preserving the original campaign and full revision history trail).
+        """
+        cur_record = self.get_campaign(campaign_id)
+        if not cur_record:
+            return None
+        target_snap = self.get_revision_snapshot(campaign_id, revision_id)
+        if not target_snap:
+            return None
+
+        cur_plan = cur_record["plan"]
+        restored_plan = dict(target_snap["plan"])
+        next_rev = int(cur_record["revision_number"]) + 1
+        restored_plan["campaign_id"] = campaign_id
+        restored_plan["revision_number"] = next_rev
+        restored_plan["status"] = "draft"
+        restored_plan["created_at"] = _now_iso()
+
+        prev_ids = [c["creator_id"] for c in cur_plan.get("selected_creators", [])]
+        new_ids = [c["creator_id"] for c in restored_plan.get("selected_creators", [])]
+        added = [cid for cid in new_ids if cid not in prev_ids]
+        removed = [cid for cid in prev_ids if cid not in new_ids]
+        retained = [cid for cid in new_ids if cid in prev_ids]
+
+        def _snap_allocs(plan_dict: dict[str, Any]) -> list[dict[str, Any]]:
+            return [
+                {
+                    "creator_id": c.get("creator_id", ""),
+                    "display_label": c.get("display_label", ""),
+                    "primary_niche": c.get("primary_niche", ""),
+                    "tier": c.get("tier", ""),
+                    "deliverables": int(c.get("deliverables", 1)),
+                    "allocated_inr": int(c.get("allocated_inr", 0)),
+                    "budget_share_pct": float(c.get("budget_share_pct", 0.0)),
+                    "predicted_views_median": int(c.get("predicted_views_median", 0)),
+                    "predicted_engagements_median": int(c.get("predicted_engagements_median", 0)),
+                }
+                for c in plan_dict.get("selected_creators", [])
+            ]
+
+        prev_budget = int(cur_plan.get("total_budget_inr", cur_record["budget_inr"]))
+        new_budget = int(restored_plan.get("total_budget_inr", target_snap["new_budget_inr"]))
+        prev_views = int(cur_plan.get("expected_views_median", 0))
+        new_views = int(restored_plan.get("expected_views_median", 0))
+        prev_eng = int(cur_plan.get("expected_engagements_median", 0))
+        new_eng = int(restored_plan.get("expected_engagements_median", 0))
+
+        instruction = f"Restored revision v{target_snap['revision_number']} ({revision_id})"
+        diff = {
+            "previous_budget_inr": prev_budget,
+            "new_budget_inr": new_budget,
+            "budget_delta_inr": new_budget - prev_budget,
+            "previous_allocated_inr": int(cur_plan.get("total_allocated_inr", 0)),
+            "new_allocated_inr": int(restored_plan.get("total_allocated_inr", 0)),
+            "previous_views_median": prev_views,
+            "new_views_median": new_views,
+            "views_delta_median": new_views - prev_views,
+            "previous_engagements_median": prev_eng,
+            "new_engagements_median": new_eng,
+            "engagements_delta_median": new_eng - prev_eng,
+            "added_creators": added,
+            "removed_creators": removed,
+            "retained_creators": retained,
+            "previous_allocations": _snap_allocs(cur_plan),
+            "new_allocations": _snap_allocs(restored_plan),
+            "tradeoff_notes": [
+                f"{instruction} while preserving full prior history (created Revision v{next_rev}).",
+                f"Budget shifted by ₹{new_budget - prev_budget:+,}; roster changes: +{len(added)} added / -{len(removed)} removed / {len(retained)} retained.",
+            ],
+        }
+
+        self.save_campaign(restored_plan, cur_record["objective_text"])
+        new_rev_id = self.add_revision(
+            campaign_id=campaign_id,
+            revision_number=next_rev,
+            prev_budget=prev_budget,
+            new_budget=new_budget,
+            diff=diff,
+            plan=restored_plan,
+            manager_instruction=instruction,
+        )
+        return {
+            "updated_plan": restored_plan,
+            "diff": diff,
+            "revision_id": new_rev_id,
+        }
