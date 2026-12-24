@@ -3,21 +3,38 @@
 from __future__ import annotations
 
 import json
-from fastapi import APIRouter, HTTPException, Query, Request
-import pandas as pd
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 
 router = APIRouter(prefix="/api/creators", tags=["creators"])
+
+CreatorIdPath = Path(..., min_length=3, max_length=40, pattern=r"^[A-Za-z0-9_-]+$")
+SortColumn = Literal[
+    "pred_eng_median",
+    "pred_views_median",
+    "estimated_followers",
+    "estimated_cost_inr",
+    "post_count",
+    "consistency_score",
+]
 
 
 @router.get("")
 def list_creators(
     request: Request,
     search: str = Query(default="", max_length=80),
-    niche: str = Query(default=""),
-    region: str = Query(default=""),
-    tier: str = Query(default=""),
-    risk_label: str = Query(default=""),
-    sort_by: str = Query(default="pred_eng_median"),
+    niche: str = Query(default="", max_length=64, pattern=r"^[A-Za-z0-9 &/_-]*$"),
+    region: Literal["", "IN", "US", "GB"] = Query(default=""),
+    tier: str = Query(default="", max_length=24, pattern=r"^[A-Za-z0-9 _-]*$"),
+    risk_label: Literal[
+        "",
+        "LOW_RISK",
+        "ELEVATED_RISK_SIGNAL",
+        "HIGH_RISK_SIGNAL",
+        "INSUFFICIENT_EVIDENCE",
+    ] = Query(default=""),
+    sort_by: SortColumn = Query(default="pred_eng_median"),
     limit: int = Query(default=40, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> dict:
@@ -42,16 +59,7 @@ def list_creators(
     if risk_label:
         df = df[df["auditor_risk_label"] == risk_label]
 
-    valid_sort = {
-        "pred_eng_median": "pred_eng_median",
-        "pred_views_median": "pred_views_median",
-        "estimated_followers": "estimated_followers",
-        "estimated_cost_inr": "estimated_cost_inr",
-        "post_count": "post_count",
-        "consistency_score": "consistency_score",
-    }.get(sort_by, "pred_eng_median")
-
-    df = df.sort_values([valid_sort, "post_count"], ascending=[False, False])
+    df = df.sort_values([sort_by, "post_count"], ascending=[False, False])
     total = int(len(df))
     page = df.iloc[offset : offset + limit]
 
@@ -90,7 +98,10 @@ def list_creators(
 
 
 @router.get("/{creator_id}")
-def get_creator_detail(creator_id: str, request: Request) -> dict:
+def get_creator_detail(
+    request: Request,
+    creator_id: str = CreatorIdPath,
+) -> dict:
     orchestrator = request.app.state.orchestrator
     df = orchestrator.scored_creators
     sub = df[df["creator_id"] == creator_id]

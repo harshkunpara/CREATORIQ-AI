@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
-from pydantic import BaseModel, Field
+import re
+from typing import Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 ObjectiveType = Literal["engagement", "reach", "balanced"]
@@ -11,11 +12,27 @@ RiskLabel = Literal["LOW_RISK", "ELEVATED_RISK_SIGNAL", "HIGH_RISK_SIGNAL", "INS
 UncertaintyTier = Literal["Low", "Moderate", "High"]
 DataQualityTier = Literal["Rich History (10+ posts)", "Moderate History (5-9 posts)", "Limited History (<5 posts)"]
 RecommendationStrength = Literal["Primary Pick", "Balanced Option", "Conditional Watchlist", "Rejected"]
+GeminiModelOption = Literal["gemini-helium", "gemini-4-neon", "gemini-4-carbon"]
+RegionOption = Literal["IN", "US", "GB"]
+
+_ID_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}$")
+
+
+def _clean_prompt(value: str) -> str:
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", value).strip()
+    if len(cleaned) < 8:
+        raise ValueError("Campaign prompt must contain at least 8 non-whitespace characters.")
+    return cleaned
 
 
 class CampaignAnalyzeRequest(BaseModel):
     prompt: str = Field(..., min_length=8, max_length=3000, description="Natural-language campaign objective")
     budget_inr_override: Optional[int] = Field(default=None, ge=10_000, le=500_000_000)
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, v: str) -> str:
+        return _clean_prompt(v)
 
 
 class ExtractedCampaignConstraints(BaseModel):
@@ -177,19 +194,54 @@ class CampaignGenerateRequest(BaseModel):
     objective_type: Optional[ObjectiveType] = None
     max_creator_share_pct: float = Field(default=35.0, ge=15.0, le=100.0)
     risk_tolerance: Literal["strict", "moderate", "permissive"] = "moderate"
-    preferred_regions: list[str] = Field(default_factory=lambda: ["IN", "US", "GB"])
+    preferred_regions: list[RegionOption] = Field(default_factory=lambda: ["IN", "US", "GB"], min_length=1, max_length=3)
+
+    @field_validator("prompt")
+    @classmethod
+    def validate_prompt(cls, v: str) -> str:
+        return _clean_prompt(v)
 
 
 class CampaignRecalculateRequest(BaseModel):
-    campaign_id: Optional[str] = None
+    campaign_id: Optional[str] = Field(default=None, min_length=3, max_length=64)
     base_plan: Optional[CampaignPlan] = None
     new_budget_inr: int = Field(..., ge=25_000, le=100_000_000)
     objective_type: Optional[ObjectiveType] = None
     max_creator_share_pct: float = Field(default=35.0, ge=15.0, le=100.0)
     risk_tolerance: Literal["strict", "moderate", "permissive"] = "moderate"
-    pinned_creator_ids: list[str] = Field(default_factory=list)
-    excluded_creator_ids: list[str] = Field(default_factory=list)
-    deliverable_overrides: dict[str, int] = Field(default_factory=dict)
+    pinned_creator_ids: list[str] = Field(default_factory=list, max_length=50)
+    excluded_creator_ids: list[str] = Field(default_factory=list, max_length=50)
+    deliverable_overrides: dict[str, Literal[1, 2]] = Field(default_factory=dict, max_length=50)
+
+    @field_validator("campaign_id")
+    @classmethod
+    def validate_campaign_id(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and not _ID_RE.match(v):
+            raise ValueError("Invalid campaign_id format.")
+        return v
+
+    @field_validator("pinned_creator_ids", "excluded_creator_ids")
+    @classmethod
+    def validate_creator_id_list(cls, items: list[str]) -> list[str]:
+        for cid in items:
+            if not _ID_RE.match(cid):
+                raise ValueError(f"Invalid creator_id format: '{cid}'.")
+        return items
+
+    @field_validator("deliverable_overrides")
+    @classmethod
+    def validate_deliverable_overrides(cls, mapping: dict[str, Literal[1, 2]]) -> dict[str, Literal[1, 2]]:
+        for cid in mapping:
+            if not _ID_RE.match(cid):
+                raise ValueError(f"Invalid creator_id in deliverable_overrides: '{cid}'.")
+        return mapping
+
+    @model_validator(mode="after")
+    def validate_pin_exclude_disjoint(self) -> "CampaignRecalculateRequest":
+        overlap = set(self.pinned_creator_ids) & set(self.excluded_creator_ids)
+        if overlap:
+            raise ValueError("A creator cannot be both pinned and excluded in the same recalculation.")
+        return self
 
 
 class PlanDiffSummary(BaseModel):
@@ -215,26 +267,63 @@ class CampaignApproveRequest(BaseModel):
     approved_by: str = Field(default="Brand Campaign Manager", min_length=2, max_length=120)
     approval_note: str = Field(default="", max_length=500)
 
+    @field_validator("approved_by")
+    @classmethod
+    def validate_approver(cls, v: str) -> str:
+        cleaned = re.sub(r"[\x00-\x1f]", "", v).strip()
+        if len(cleaned) < 2:
+            raise ValueError("approved_by must contain at least 2 characters.")
+        return cleaned
+
+    @field_validator("approval_note")
+    @classmethod
+    def validate_note(cls, v: str) -> str:
+        return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", v).strip()
+
 
 class TrendScoutRequest(BaseModel):
-    topics: list[str] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list, max_length=20)
     horizon_weeks: int = Field(default=8, ge=4, le=16)
+
+    @field_validator("topics")
+    @classmethod
+    def validate_topics(cls, items: list[str]) -> list[str]:
+        return [x.strip()[:64] for x in items if x.strip()]
 
 
 class InfluencerIntelRequest(BaseModel):
-    creator_ids: list[str] = Field(default_factory=list)
-    niche_filter: Optional[str] = None
+    creator_ids: list[str] = Field(default_factory=list, max_length=50)
+    niche_filter: Optional[str] = Field(default=None, max_length=64)
     limit: int = Field(default=15, ge=1, le=50)
+
+    @field_validator("creator_ids")
+    @classmethod
+    def validate_creator_ids(cls, items: list[str]) -> list[str]:
+        for cid in items:
+            if not _ID_RE.match(cid):
+                raise ValueError(f"Invalid creator_id format: '{cid}'.")
+        return items
 
 
 class CampaignAuditorRequest(BaseModel):
-    creator_ids: list[str] = Field(default_factory=list)
-    niche_filter: Optional[str] = None
+    creator_ids: list[str] = Field(default_factory=list, max_length=100)
+    niche_filter: Optional[str] = Field(default=None, max_length=64)
     limit: int = Field(default=25, ge=1, le=100)
+
+    @field_validator("creator_ids")
+    @classmethod
+    def validate_creator_ids(cls, items: list[str]) -> list[str]:
+        for cid in items:
+            if not _ID_RE.match(cid):
+                raise ValueError(f"Invalid creator_id format: '{cid}'.")
+        return items
 
 
 class SettingsUpdateRequest(BaseModel):
-    gemini_api_key: Optional[str] = None
-    gemini_model: Optional[str] = None
+    """Non-secret operational defaults only; API keys must be set via env or per-request X-Gemini-Api-Key header."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    gemini_model: Optional[GeminiModelOption] = None
     default_max_creator_share_pct: Optional[float] = Field(default=None, ge=15.0, le=100.0)
     default_risk_tolerance: Optional[Literal["strict", "moderate", "permissive"]] = None

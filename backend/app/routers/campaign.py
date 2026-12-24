@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, Response
 
 from backend.app.schemas import (
     CampaignAnalyzeRequest,
@@ -18,11 +18,13 @@ from backend.app.services.report_export import generate_campaign_csv, generate_c
 
 router = APIRouter(prefix="/api/campaign", tags=["campaign"])
 
+CampaignIdPath = Path(..., min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
 
 @router.post("/analyze", response_model=ExtractedCampaignConstraints)
 def analyze_campaign(
     req: CampaignAnalyzeRequest,
-    x_gemini_api_key: str | None = Header(default=None),
+    x_gemini_api_key: str | None = Header(default=None, max_length=256),
 ) -> ExtractedCampaignConstraints:
     return analyze_campaign_prompt(
         req.prompt,
@@ -35,7 +37,7 @@ def analyze_campaign(
 def generate_campaign_plan(
     req: CampaignGenerateRequest,
     request: Request,
-    x_gemini_api_key: str | None = Header(default=None),
+    x_gemini_api_key: str | None = Header(default=None, max_length=256),
 ) -> CampaignPlan:
     orchestrator = request.app.state.orchestrator
     repo = request.app.state.repo
@@ -46,7 +48,7 @@ def generate_campaign_plan(
         objective_type=req.objective_type,
         max_creator_share_pct=req.max_creator_share_pct,
         risk_tolerance=req.risk_tolerance,
-        preferred_regions=req.preferred_regions,
+        preferred_regions=list(req.preferred_regions),
         api_key_override=x_gemini_api_key,
     )
     plan_dict = plan.model_dump()
@@ -56,7 +58,11 @@ def generate_campaign_plan(
 
 
 @router.post("/recalculate", response_model=CampaignRecalculateResponse)
-def recalculate_campaign(req: CampaignRecalculateRequest, request: Request) -> CampaignRecalculateResponse:
+def recalculate_campaign(
+    req: CampaignRecalculateRequest,
+    request: Request,
+    x_gemini_api_key: str | None = Header(default=None, max_length=256),
+) -> CampaignRecalculateResponse:
     orchestrator = request.app.state.orchestrator
     repo = request.app.state.repo
 
@@ -73,7 +79,7 @@ def recalculate_campaign(req: CampaignRecalculateRequest, request: Request) -> C
     if prev_plan is None:
         raise HTTPException(status_code=404, detail="Campaign not found for recalculation; provide campaign_id or base_plan.")
 
-    result = orchestrator.recalculate_plan(prev_plan, req)
+    result = orchestrator.recalculate_plan(prev_plan, req, api_key_override=x_gemini_api_key)
     if result.updated_plan.campaign_id:
         updated_dict = result.updated_plan.model_dump()
         repo.save_campaign(updated_dict, prompt_text or result.updated_plan.constraints.campaign_title)
@@ -89,14 +95,20 @@ def recalculate_campaign(req: CampaignRecalculateRequest, request: Request) -> C
 
 
 @router.get("/history")
-def get_campaign_history(request: Request, limit: int = 30) -> dict:
+def get_campaign_history(
+    request: Request,
+    limit: int = Query(default=30, ge=1, le=100),
+) -> dict:
     repo = request.app.state.repo
-    items = repo.list_campaigns(limit=min(100, max(1, limit)))
+    items = repo.list_campaigns(limit=limit)
     return {"campaigns": items, "count": len(items)}
 
 
 @router.get("/{campaign_id}")
-def get_campaign_detail(campaign_id: str, request: Request) -> dict:
+def get_campaign_detail(
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+) -> dict:
     repo = request.app.state.repo
     item = repo.get_campaign(campaign_id)
     if not item:
@@ -105,7 +117,11 @@ def get_campaign_detail(campaign_id: str, request: Request) -> dict:
 
 
 @router.post("/{campaign_id}/approve")
-def approve_campaign(campaign_id: str, req: CampaignApproveRequest, request: Request) -> dict:
+def approve_campaign(
+    req: CampaignApproveRequest,
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+) -> dict:
     repo = request.app.state.repo
     updated = repo.approve_campaign(campaign_id, req.approved_by, req.approval_note)
     if not updated:
@@ -114,7 +130,10 @@ def approve_campaign(campaign_id: str, req: CampaignApproveRequest, request: Req
 
 
 @router.get("/{campaign_id}/export/csv")
-def export_campaign_csv(campaign_id: str, request: Request) -> Response:
+def export_campaign_csv(
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+) -> Response:
     repo = request.app.state.repo
     item = repo.get_campaign(campaign_id)
     if not item:
@@ -128,7 +147,10 @@ def export_campaign_csv(campaign_id: str, request: Request) -> Response:
 
 
 @router.get("/{campaign_id}/export/pdf")
-def export_campaign_pdf(campaign_id: str, request: Request) -> Response:
+def export_campaign_pdf(
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+) -> Response:
     repo = request.app.state.repo
     item = repo.get_campaign(campaign_id)
     if not item:
