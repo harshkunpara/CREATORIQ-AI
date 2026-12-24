@@ -14,7 +14,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
-from backend.app.config import RUNTIME_OVERRIDES
+from backend.app.config import RUNTIME_OVERRIDES, get_server_gemini_api_key, sanitize_api_key
 from backend.app.schemas import (
     AgentActivityTrace,
     AgentConflictResolution,
@@ -100,6 +100,7 @@ class MultiAgentOrchestrator:
         deliverable_overrides: dict[str, int] | None = None,
         revision_number: int = 1,
         campaign_id: str | None = None,
+        api_key_override: Optional[str] = None,
     ) -> CampaignPlan:
         traces: list[AgentActivityTrace] = []
         pool = self.scored_creators.copy()
@@ -353,8 +354,8 @@ class MultiAgentOrchestrator:
             f"{exp_eng_med:,} authentic engagements, outperforming a naive Most-Followed selection by {lift_pct:+.1f}%."
         )
 
-        # Optional Gemini executive polish (strictly non-numeric/verified-numbers summary)
-        api_key = str(RUNTIME_OVERRIDES.get("gemini_api_key") or "").strip()
+        # Optional Gemini executive polish (per-request header or read-only server env; never mutates global state)
+        api_key = sanitize_api_key(api_key_override) or get_server_gemini_api_key()
         if api_key and selected_items:
             try:
                 from google import genai
@@ -431,12 +432,14 @@ class MultiAgentOrchestrator:
             max_creator_share_pct=max_creator_share_pct,
             risk_tolerance=risk_tolerance,
             preferred_regions=preferred_regions,
+            api_key_override=api_key_override,
         )
 
     def recalculate_plan(
         self,
         prev_plan: CampaignPlan,
         req: CampaignRecalculateRequest,
+        api_key_override: Optional[str] = None,
     ) -> CampaignRecalculateResponse:
         new_constraints = prev_plan.constraints.model_copy(deep=True)
         new_constraints.budget_inr = req.new_budget_inr
@@ -453,6 +456,7 @@ class MultiAgentOrchestrator:
             deliverable_overrides=req.deliverable_overrides,
             revision_number=prev_plan.revision_number + 1,
             campaign_id=prev_plan.campaign_id,
+            api_key_override=api_key_override,
         )
 
         prev_ids = [c.creator_id for c in prev_plan.selected_creators]

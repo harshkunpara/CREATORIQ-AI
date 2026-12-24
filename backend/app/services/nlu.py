@@ -12,7 +12,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from backend.app.config import RUNTIME_OVERRIDES
+from backend.app.config import RUNTIME_OVERRIDES, get_server_gemini_api_key, sanitize_api_key
 from backend.app.schemas import ExtractedCampaignConstraints, ObjectiveType
 
 
@@ -219,7 +219,7 @@ def analyze_campaign_prompt(
     Parse campaign prompt using Gemini Interactions API (gemini-helium) when an API key is available,
     or deterministic NLP extraction otherwise. Always validates niches against canonical categories.
     """
-    api_key = (api_key_override or str(RUNTIME_OVERRIDES.get("gemini_api_key") or "")).strip()
+    api_key = sanitize_api_key(api_key_override) or get_server_gemini_api_key()
     model_name = str(RUNTIME_OVERRIDES.get("gemini_model") or "gemini-helium").strip()
 
     if api_key:
