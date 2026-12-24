@@ -3,6 +3,7 @@ export type RiskLabel = "LOW_RISK" | "ELEVATED_RISK_SIGNAL" | "HIGH_RISK_SIGNAL"
 export type UncertaintyTier = "Low" | "Moderate" | "High";
 export type DataQualityTier = "Rich History (10+ posts)" | "Moderate History (5-9 posts)" | "Limited History (<5 posts)";
 export type RecommendationStrength = "Primary Pick" | "Balanced Option" | "Conditional Watchlist" | "Rejected";
+export type RejectionCategory = "performance" | "budget" | "risk" | "insufficient_evidence";
 
 export interface ExtractedCampaignConstraints {
   campaign_title: string;
@@ -69,6 +70,7 @@ export interface CreatorRecommendationItem {
   auditor_consistency_score: number;
   auditor_risk_signals: string[];
   selection_reasoning: string;
+  objective_contribution_note?: string;
   influencing_agents: string[];
   top_feature_attributions: FeatureContribution[];
   what_could_go_wrong: string[];
@@ -83,6 +85,9 @@ export interface RejectedAlternative {
   unit_cost_inr: number;
   predicted_views_median: number;
   auditor_risk_label: RiskLabel;
+  rejection_category?: RejectionCategory;
+  can_manually_reconsider?: boolean;
+  reconsideration_note?: string;
   rejection_reason: string;
   arbitration_note: string;
 }
@@ -103,6 +108,16 @@ export interface BaselineComparisonSummary {
   expected_views: number;
   expected_authentic_engagements: number;
   risk_flagged_creators: number;
+}
+
+export interface DecisionSummary {
+  recommended_decision_headline: string;
+  trend_scout_verdict: string;
+  influencer_intel_verdict: string;
+  campaign_auditor_verdict: string;
+  uncertainty_statement: string;
+  key_tradeoffs: string[];
+  risks_and_limitations: string[];
 }
 
 export interface CampaignPlan {
@@ -127,6 +142,12 @@ export interface CampaignPlan {
   expected_engagements_low80: number;
   expected_engagements_high80: number;
   avg_authentic_consistency_score: number;
+  applied_excluded_creator_ids?: string[];
+  applied_pinned_creator_ids?: string[];
+  applied_deliverable_overrides?: Record<string, number>;
+  applied_max_creator_share_pct?: number;
+  applied_risk_tolerance?: "strict" | "moderate" | "permissive";
+  decision_summary?: DecisionSummary | null;
   vs_most_followed_baseline: BaselineComparisonSummary;
   creatoriq_portfolio_summary: BaselineComparisonSummary;
   authentic_engagement_lift_vs_most_followed_pct: number;
@@ -135,23 +156,83 @@ export interface CampaignPlan {
   commercial_pricing_disclaimer: string;
 }
 
+export interface CreatorAllocationSnapshot {
+  creator_id: string;
+  display_label: string;
+  primary_niche: string;
+  tier: string;
+  deliverables: number;
+  allocated_inr: number;
+  budget_share_pct: number;
+  predicted_views_median: number;
+  predicted_engagements_median: number;
+}
+
 export interface PlanDiffSummary {
   previous_budget_inr: number;
   new_budget_inr: number;
   budget_delta_inr: number;
   previous_allocated_inr: number;
   new_allocated_inr: number;
+  previous_views_median?: number;
+  new_views_median?: number;
   views_delta_median: number;
+  previous_engagements_median?: number;
+  new_engagements_median?: number;
   engagements_delta_median: number;
   added_creators: string[];
   removed_creators: string[];
   retained_creators: string[];
+  previous_allocations?: CreatorAllocationSnapshot[];
+  new_allocations?: CreatorAllocationSnapshot[];
   tradeoff_notes: string[];
 }
 
 export interface CampaignRecalculateResponse {
   updated_plan: CampaignPlan;
   diff: PlanDiffSummary;
+  revision_id?: string | null;
+}
+
+export interface CampaignNLReviseResponse {
+  action_type: "recalculate" | "explain" | "clarification_needed";
+  interpretation_summary: string;
+  llm_mode: string;
+  clarification_needed: boolean;
+  clarification_questions: string[];
+  answer_text?: string | null;
+  parsed_changes: Record<string, unknown>;
+  recalculate_result?: CampaignRecalculateResponse | null;
+}
+
+export interface CampaignRevisionRecord {
+  revision_id: string;
+  campaign_id: string;
+  revision_number: number;
+  manager_instruction: string;
+  previous_budget_inr: number;
+  new_budget_inr: number;
+  change_summary: PlanDiffSummary;
+  created_at: string;
+}
+
+export interface CampaignDetailResponse {
+  id: string;
+  title: string;
+  objective_text: string;
+  objective_type: ObjectiveType;
+  target_audience: string;
+  budget_inr: number;
+  allocated_inr: number;
+  status: string;
+  llm_mode: string;
+  revision_number: number;
+  approved_by: string | null;
+  approval_note: string | null;
+  created_at: string;
+  updated_at: string;
+  plan: CampaignPlan;
+  revisions: CampaignRevisionRecord[];
 }
 
 export interface CreatorDirectoryItem {
