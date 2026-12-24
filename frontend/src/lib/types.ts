@@ -280,6 +280,7 @@ export interface CampaignHistorySummary {
 
 export interface AppSettings {
   llm_configured: boolean;
+  key_source?: "request_header" | "server_env" | "none";
   llm_mode: string;
   gemini_model: string;
   default_max_creator_share_pct: number;

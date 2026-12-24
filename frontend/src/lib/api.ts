@@ -135,7 +135,6 @@ export const api = {
   getSettings: () => apiFetch<AppSettings>("/api/settings"),
 
   updateSettings: (payload: {
-    gemini_api_key?: string;
     gemini_model?: string;
     default_max_creator_share_pct?: number;
     default_risk_tolerance?: "strict" | "moderate" | "permissive";
