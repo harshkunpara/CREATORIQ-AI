@@ -40,7 +40,7 @@ Brands routinely invest creator marketing budgets based on vanity follower count
 │   └── requirements.txt               # Exact pinned Python 3.14.6 dependencies
 ├── frontend/                          # Next.js 16 + TypeScript + Tailwind + Recharts UI
 │   └── vercel.json                    # Vercel config (set Vercel Root Directory to frontend)
-├── supabase/migrations/               # 001_initial_schema.sql & 002_schema_alignment.sql
+├── supabase/migrations/               # 001_initial_schema.sql, 002_schema_alignment.sql, 003_revision_history_details.sql
 ├── supabase_schema.sql                # Complete copy-paste schema for Supabase SQL Editor
 ├── docs/
 │   ├── ARCHITECTURE.md
@@ -111,8 +111,10 @@ docker run --rm -p 8000:8000 creatoriq-backend:local
 |---|---|---|
 | `GET` | `/api/health` | Service health, DB ping (`sqlite` / `postgresql`), loaded models, dataset counts |
 | `POST` | `/api/campaign/analyze` | Parse natural-language brief & check for material clarifications |
-| `POST` | `/api/campaign/generate-plan` | Run all 3 agents + MILP optimizer + save draft campaign |
+| `POST` | `/api/campaign/generate-plan` | Run all 3 agents + MILP optimizer + save campaign & initial v1 revision |
+| `POST` | `/api/campaign/revise-nl` | Parse manager natural-language revision/question via Gemini/NLU, preserve exclusions & re-solve MILP |
 | `POST` | `/api/campaign/recalculate` | Re-solve MILP on budget/constraint/pin/exclude changes + persist revision |
+| `POST` | `/api/campaign/{id}/restore/{rev_id}` | Restore historical revision snapshot non-destructively as a new forward revision |
 | `GET` | `/api/campaign/{id}` | Retrieve saved campaign plan and full revision history |
 | `POST` | `/api/campaign/{id}/approve` | Approve & persist final plan |
 | `DELETE` | `/api/campaign/{id}` | Delete saved campaign and cascade-delete its revisions |
