@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightLeft, Loader2, PieChart as PieIcon, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRightLeft, Loader2, PieChart as PieIcon, RefreshCw } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -28,6 +28,8 @@ interface BudgetOptimizerViewProps {
     risk_tolerance: "strict" | "moderate" | "permissive";
     excluded_creator_ids: string[];
     deliverable_overrides: Record<string, number>;
+    reset_exclusions?: boolean;
+    manager_instruction?: string;
   }) => Promise<void>;
   onNavigate: (tab: WorkspaceTabId) => void;
 }
@@ -36,12 +38,17 @@ const BAR_COLORS = ["#3b82f6", "#8b5cf6", "#06b6d4", "#10b981", "#6366f1", "#ec4
 
 export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNavigate }: BudgetOptimizerViewProps) {
   const [budgetInr, setBudgetInr] = useState<number>(activePlan?.total_budget_inr || 1_000_000);
-  const [maxShare, setMaxShare] = useState<number>(35);
-  const [riskTol, setRiskTol] = useState<"strict" | "moderate" | "permissive">("moderate");
+  const [maxShare, setMaxShare] = useState<number>(activePlan?.applied_max_creator_share_pct ?? 35);
+  const [riskTol, setRiskTol] = useState<"strict" | "moderate" | "permissive">(
+    activePlan?.applied_risk_tolerance ?? "moderate"
+  );
   const [objective, setObjective] = useState<ObjectiveType>(activePlan?.constraints.objective_type || "engagement");
-  const [excludedIds, setExcludedIds] = useState<string[]>([]);
-  const [delivOverrides, setDelivOverrides] = useState<Record<string, number>>({});
+  const [excludedIds, setExcludedIds] = useState<string[]>(activePlan?.applied_excluded_creator_ids ?? []);
+  const [delivOverrides, setDelivOverrides] = useState<Record<string, number>>(
+    activePlan?.applied_deliverable_overrides ?? {}
+  );
   const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!activePlan) {
     return (
@@ -64,8 +71,11 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
     targetBudget = budgetInr,
     nextExcluded = excludedIds,
     nextDeliv = delivOverrides,
-    nextObjective = objective
+    nextObjective = objective,
+    resetExclusions = false,
+    instructionText?: string
   ) => {
+    setErrorMsg(null);
     setBusy(true);
     try {
       await onRecalculate({
@@ -75,8 +85,13 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
         risk_tolerance: riskTol,
         excluded_creator_ids: nextExcluded,
         deliverable_overrides: nextDeliv,
+        reset_exclusions: resetExclusions,
+        manager_instruction:
+          instructionText || `Optimizer adjustment: ₹${targetBudget.toLocaleString("en-IN")} (${nextObjective})`,
       });
       setBudgetInr(targetBudget);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Budget recalculation failed.");
     } finally {
       setBusy(false);
     }
@@ -111,6 +126,13 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
         </p>
       </div>
 
+      {errorMsg && (
+        <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-500">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       {/* Controls Card */}
       <div className="surface-card p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -128,7 +150,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                 key={preset.val}
                 type="button"
                 disabled={busy}
-                onClick={() => runRecalc(preset.val)}
+                onClick={() => runRecalc(preset.val, excludedIds, delivOverrides, objective, false, `Set budget to ₹${preset.val.toLocaleString("en-IN")}`)}
                 className={`min-h-9 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
                   activePlan.total_budget_inr === preset.val
                     ? "border-blue-500 bg-blue-600 text-white"
@@ -244,7 +266,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
         <div className="surface-card border-blue-500/40 bg-blue-500/5 p-5 space-y-2">
           <div className="flex items-center gap-2 font-bold text-sm text-blue-500">
             <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Plan Recalculation Comparison (Old vs New)</span>
+            <span>Plan Recalculation Comparison (Old vs New · Revision v{activePlan.revision_number})</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-4 text-xs">
             <div className="surface-elevated p-3">
@@ -282,7 +304,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
         </div>
       )}
 
-      {/* Charts: Allocation Bar + Baseline Comparison */}
+      {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="surface-card p-6 lg:col-span-7 space-y-3">
           <div className="flex items-center justify-between">
@@ -341,7 +363,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
               onClick={() => {
                 setExcludedIds([]);
                 setDelivOverrides({});
-                runRecalc(budgetInr, [], {});
+                runRecalc(budgetInr, [], {}, objective, true, "Reset manual creator exclusions");
               }}
               className="text-xs font-semibold text-blue-500 hover:underline cursor-pointer"
             >
@@ -377,7 +399,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                       onChange={(e) => {
                         const next = { ...delivOverrides, [c.creator_id]: Number(e.target.value) };
                         setDelivOverrides(next);
-                        runRecalc(budgetInr, excludedIds, next);
+                        runRecalc(budgetInr, excludedIds, next, objective, false, `Updated ${c.creator_id} deliverables to ${e.target.value}x`);
                       }}
                       className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-mono"
                     >
@@ -396,9 +418,9 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                       type="button"
                       disabled={busy}
                       onClick={() => {
-                        const next = [...excludedIds, c.creator_id];
+                        const next = [...new Set([...excludedIds, c.creator_id])];
                         setExcludedIds(next);
-                        runRecalc(budgetInr, next, delivOverrides);
+                        runRecalc(budgetInr, next, delivOverrides, objective, false, `Exclude ${c.creator_id}`);
                       }}
                       className="rounded-lg border border-rose-500/35 px-2.5 py-1 text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                     >
