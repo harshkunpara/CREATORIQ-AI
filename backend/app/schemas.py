@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -12,6 +12,7 @@ RiskLabel = Literal["LOW_RISK", "ELEVATED_RISK_SIGNAL", "HIGH_RISK_SIGNAL", "INS
 UncertaintyTier = Literal["Low", "Moderate", "High"]
 DataQualityTier = Literal["Rich History (10+ posts)", "Moderate History (5-9 posts)", "Limited History (<5 posts)"]
 RecommendationStrength = Literal["Primary Pick", "Balanced Option", "Conditional Watchlist", "Rejected"]
+RejectionCategory = Literal["performance", "budget", "risk", "insufficient_evidence"]
 GeminiModelOption = Literal["gemini-helium", "gemini-4-neon", "gemini-4-carbon"]
 RegionOption = Literal["IN", "US", "GB"]
 
@@ -22,6 +23,13 @@ def _clean_prompt(value: str) -> str:
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", value).strip()
     if len(cleaned) < 8:
         raise ValueError("Campaign prompt must contain at least 8 non-whitespace characters.")
+    return cleaned
+
+
+def _clean_instruction(value: str) -> str:
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", value).strip()
+    if len(cleaned) < 3:
+        raise ValueError("Revision instruction must contain at least 3 non-whitespace characters.")
     return cleaned
 
 
@@ -118,6 +126,7 @@ class CreatorRecommendationItem(BaseModel):
 
     # Deep explanations
     selection_reasoning: str
+    objective_contribution_note: str = ""
     influencing_agents: list[str]
     top_feature_attributions: list[FeatureContribution]
     what_could_go_wrong: list[str]
@@ -132,6 +141,9 @@ class RejectedAlternative(BaseModel):
     unit_cost_inr: int
     predicted_views_median: int
     auditor_risk_label: RiskLabel
+    rejection_category: RejectionCategory = "budget"
+    can_manually_reconsider: bool = True
+    reconsideration_note: str = ""
     rejection_reason: str
     arbitration_note: str
 
@@ -152,6 +164,16 @@ class BaselineComparisonSummary(BaseModel):
     expected_views: int
     expected_authentic_engagements: int
     risk_flagged_creators: int
+
+
+class DecisionSummary(BaseModel):
+    recommended_decision_headline: str
+    trend_scout_verdict: str
+    influencer_intel_verdict: str
+    campaign_auditor_verdict: str
+    uncertainty_statement: str
+    key_tradeoffs: list[str]
+    risks_and_limitations: list[str]
 
 
 class CampaignPlan(BaseModel):
@@ -178,6 +200,14 @@ class CampaignPlan(BaseModel):
     expected_engagements_low80: int
     expected_engagements_high80: int
     avg_authentic_consistency_score: float
+
+    # Preserved constraint state across revisions
+    applied_excluded_creator_ids: list[str] = Field(default_factory=list)
+    applied_pinned_creator_ids: list[str] = Field(default_factory=list)
+    applied_deliverable_overrides: dict[str, int] = Field(default_factory=dict)
+    applied_max_creator_share_pct: float = 35.0
+    applied_risk_tolerance: Literal["strict", "moderate", "permissive"] = "moderate"
+    decision_summary: Optional[DecisionSummary] = None
 
     # Trade-off & Baseline Comparison
     vs_most_followed_baseline: BaselineComparisonSummary
@@ -212,6 +242,9 @@ class CampaignRecalculateRequest(BaseModel):
     pinned_creator_ids: list[str] = Field(default_factory=list, max_length=50)
     excluded_creator_ids: list[str] = Field(default_factory=list, max_length=50)
     deliverable_overrides: dict[str, Literal[1, 2]] = Field(default_factory=dict, max_length=50)
+    priority_niches: Optional[list[str]] = Field(default=None, max_length=6)
+    reset_exclusions: bool = False
+    manager_instruction: str = Field(default="Manual constraint adjustment", max_length=1000)
 
     @field_validator("campaign_id")
     @classmethod
@@ -236,6 +269,11 @@ class CampaignRecalculateRequest(BaseModel):
                 raise ValueError(f"Invalid creator_id in deliverable_overrides: '{cid}'.")
         return mapping
 
+    @field_validator("manager_instruction")
+    @classmethod
+    def validate_instruction(cls, v: str) -> str:
+        return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", v).strip()[:1000] or "Manual constraint adjustment"
+
     @model_validator(mode="after")
     def validate_pin_exclude_disjoint(self) -> "CampaignRecalculateRequest":
         overlap = set(self.pinned_creator_ids) & set(self.excluded_creator_ids)
@@ -244,23 +282,71 @@ class CampaignRecalculateRequest(BaseModel):
         return self
 
 
+class CreatorAllocationSnapshot(BaseModel):
+    creator_id: str
+    display_label: str = ""
+    primary_niche: str = ""
+    tier: str = ""
+    deliverables: int = 1
+    allocated_inr: int = 0
+    budget_share_pct: float = 0.0
+    predicted_views_median: int = 0
+    predicted_engagements_median: int = 0
+
+
 class PlanDiffSummary(BaseModel):
     previous_budget_inr: int
     new_budget_inr: int
     budget_delta_inr: int
     previous_allocated_inr: int
     new_allocated_inr: int
+    previous_views_median: int = 0
+    new_views_median: int = 0
     views_delta_median: int
+    previous_engagements_median: int = 0
+    new_engagements_median: int = 0
     engagements_delta_median: int
     added_creators: list[str]
     removed_creators: list[str]
     retained_creators: list[str]
+    previous_allocations: list[CreatorAllocationSnapshot] = Field(default_factory=list)
+    new_allocations: list[CreatorAllocationSnapshot] = Field(default_factory=list)
     tradeoff_notes: list[str]
 
 
 class CampaignRecalculateResponse(BaseModel):
     updated_plan: CampaignPlan
     diff: PlanDiffSummary
+    revision_id: Optional[str] = None
+
+
+class CampaignNLReviseRequest(BaseModel):
+    campaign_id: Optional[str] = Field(default=None, min_length=3, max_length=64)
+    base_plan: Optional[CampaignPlan] = None
+    instruction: str = Field(..., min_length=3, max_length=1500)
+
+    @field_validator("campaign_id")
+    @classmethod
+    def validate_campaign_id(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and not _ID_RE.match(v):
+            raise ValueError("Invalid campaign_id format.")
+        return v
+
+    @field_validator("instruction")
+    @classmethod
+    def validate_nl_instruction(cls, v: str) -> str:
+        return _clean_instruction(v)
+
+
+class CampaignNLReviseResponse(BaseModel):
+    action_type: Literal["recalculate", "explain", "clarification_needed"]
+    interpretation_summary: str
+    llm_mode: str
+    clarification_needed: bool = False
+    clarification_questions: list[str] = Field(default_factory=list)
+    answer_text: Optional[str] = None
+    parsed_changes: dict[str, Any] = Field(default_factory=dict)
+    recalculate_result: Optional[CampaignRecalculateResponse] = None
 
 
 class CampaignApproveRequest(BaseModel):
