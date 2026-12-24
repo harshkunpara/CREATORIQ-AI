@@ -92,6 +92,7 @@ create table if not exists public.campaign_revisions (
   id text primary key default ('REV-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))),
   campaign_id text not null references public.campaigns (id) on delete cascade,
   revision_number integer not null check (revision_number >= 1),
+  manager_instruction text not null default '',
   previous_budget_inr bigint not null check (previous_budget_inr > 0),
   new_budget_inr bigint not null check (new_budget_inr > 0),
   change_summary jsonb not null,
