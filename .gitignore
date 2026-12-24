@@ -1,0 +1,33 @@
+# Python & Virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+
+# Databases & Local Runtime
+*.db
+*.sqlite
+*.sqlite3
+creatoriq.db*
+data/raw/*.csv
+data/raw/*.zip
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# OS / Editors / Logs
+.DS_Store
+Thumbs.db
+*.log
+temp/
