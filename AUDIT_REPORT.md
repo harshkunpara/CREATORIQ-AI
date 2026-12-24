@@ -1,8 +1,8 @@
 # CREATORIQ AI — Full Technical Architecture, ML & Security Audit Report
 
-**Audit Date:** 2026-12-25  
-**Scope:** End-to-end source inspection and test execution across Frontend, Backend APIs, Database/Supabase, Multi-Agent Pipeline, ML Models, Datasets, Budget Optimizer, Security, Deployment Configs, and Submission Deliverables.  
-**Audit Ground Rules:** Zero source code modifications performed; every classification and test metric reflects direct code inspection and observed command outputs.
+**Initial Audit Date:** 2026-12-25  
+**Phase 2 Critical Engineering Remediation:** Completed & verified locally via pytest, Next.js build/lint, Docker (`python:3.14.6-slim`), and live PostgreSQL 17 container integration.  
+**Audit Ground Rules:** Zero fabricated metrics; every classification and test outcome reflects direct source inspection and executed commands.
 
 ---
 
@@ -10,11 +10,11 @@
 
 | Layer | Technology | Key Files |
 |---|---|---|
-| **Frontend** | Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript, Tailwind CSS `4.3.3`, Recharts `3.11.3`, Lucide Icons | `frontend/src/app/page.tsx`, `frontend/src/app/workspace/page.tsx`, `frontend/src/components/workspace/*.tsx`, `frontend/src/lib/api.ts` |
+| **Frontend** | Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, TypeScript, Tailwind CSS `4.3.3`, Recharts `3.11.3`, Lucide Icons | `frontend/src/app/page.tsx`, `frontend/src/app/workspace/page.tsx`, `frontend/src/components/workspace/*.tsx`, `frontend/src/lib/api.ts`, `frontend/vercel.json` |
 | **Backend** | Python `3.14.6`, FastAPI `0.168.4`, Uvicorn `0.58.0`, Pydantic `2.14.4` | `backend/app/main.py`, `backend/app/routers/*.py`, `backend/app/services/*.py`, `backend/app/schemas.py` |
 | **AI / NLU** | `google-genai` `3.12.0` (`gemini-helium` Interactions API + Pydantic JSON schema) + deterministic regex/NLP fallback | `backend/app/services/nlu.py`, `backend/app/services/orchestrator.py` |
-| **ML & Optimization** | `xgboost` `3.5.0`, `scikit-learn` `1.10.0`, `scipy` `1.18.1` (`milp` HiGHS), `pandas` `3.1.2`, `joblib` `1.6.0` | `ml/train_influencer_intel.py`, `ml/train_auditor.py`, `ml/evaluate_encode_checks.py`, `backend/app/services/budget_optimizer.py` |
-| **Persistence** | Local SQLite (`creatoriq.db` via `sqlite3`) + partial PostgreSQL (`psycopg`) branch + Supabase SQL schema | `backend/app/db.py`, `supabase/migrations/001_initial_schema.sql` |
+| **ML & Optimization** | `xgboost` `3.5.0`, `scikit-learn` `1.10.0`, `scipy` `1.18.1` (`milp` HiGHS), `pandas` `3.1.2`, `joblib` `1.6.0` | `ml/__init__.py`, `ml/train_influencer_intel.py`, `ml/train_auditor.py`, `ml/evaluate_encode_checks.py`, `backend/app/services/budget_optimizer.py` |
+| **Persistence** | Supabase / PostgreSQL (`psycopg` `3.3.11`, strict production requirement) & local dev SQLite (`creatoriq.db`) | `backend/app/db.py`, `supabase_schema.sql`, `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_schema_alignment.sql` |
 | **Exports & Docs** | `reportlab` `5.2.0`, `matplotlib` `3.11.2`, `av` `19.1.0`, `pyttsx3` `2.99` | `backend/app/services/report_export.py`, `docs/generate_report.py`, `docs/generate_demo_video.py` |
 
 ---
@@ -23,116 +23,48 @@
 
 | # | Audit Area | Classification | Verified Evidence & Observations |
 |---|---|---|---|
-| 1 | Frontend pages, components & navigation | **Fully implemented and working** *(build/lint verified; live Chrome click-through blocked by remote debugging disabled)* | Landing page (`frontend/src/app/page.tsx`) + Workspace (`frontend/src/app/workspace/page.tsx`) with all 11 modules (`SidebarNav.tsx`), `<dialog>` modals (`ModalDialog.tsx`), theme toggle (`ThemeToggle.tsx`), and Recharts visualizations compile with 0 ESLint/TS errors. |
-| 2 | Backend APIs & actual connectivity | **Fully implemented and working** | 16 REST endpoints across `health.py`, `campaign.py`, `creators.py`, `agents.py`, `model_eval.py`. Verified via `TestClient(app)` in `backend/tests/test_api.py` and running Uvicorn process on `127.0.0.1:8000`. |
-| 3 | Database configuration & persistence | **Partially implemented** | SQLite persistence (`campaigns` + `campaign_revisions`) works end-to-end. PostgreSQL/Supabase mode in `backend/app/db.py` has a schema mismatch against `supabase/migrations/001_initial_schema.sql`, returns hardcoded `"revisions": []`, and falls back silently to SQLite on failure. |
-| 4 | Authentication | **Not implemented** | No login UI, session cookies, JWT middleware, or per-user authorization in FastAPI/Next.js. `001_initial_schema.sql` defines `(select auth.uid()) = user_id` RLS policies for future Supabase Auth integration. |
-| 5 | Trend Scout agent implementation | **Fully implemented and working** *(with temporal-gap caveat)* | `TrendScoutService` computes monthly niche metrics, historical shifts, custom damped Holt linear forecasts (`holt_damped_forecast`), confidence tiers (`High`/`Moderate`/`Low`), and blends with Dexfluence Q2 2026 QoQ benchmarks. |
-| 6 | Influencer Intel agent implementation | **Fully implemented and working** | `InfluencerIntelService` runs `joblib` inference (`XGBoost Regressor` + CQR conformal quantiles), counterfactual local feature attributions, `what_could_go_wrong` diagnostics, and separates `model_confidence_tier` / `data_quality_tier` / `recommendation_strength`. |
-| 7 | Campaign Auditor agent implementation | **Fully implemented and working** | `CampaignAuditorService` uses a trained 220-tree `IsolationForest` + niche peer z-scores (`eng_rate_peer_z`, `comment_like_peer_z`, `views_cv`, `max_to_median_ratio`, `disabled_rate`), flags `INSUFFICIENT_EVIDENCE` (`<4` posts), and frames outputs strictly as risk signals. |
-| 8 | Actual ML model training & inference | **Fully implemented and working** *(live Gemini LLM baseline unexecuted)* | Chronological train/cal/test split (`13,167 / 3,038 / 4,052`), zero leakage, beats Recent-3 Avg on `log_RMSE` (`0.9022` vs `0.9193`), 80%/90% CQR coverage (`77.74%` / `88.57%`). LLM baseline ran in `offline_prompt_proxy` mode (`1.3378` `log_RMSE`) because `GEMINI_API_KEY` is unset. |
-| 9 | Dataset sources & preprocessing | **Fully implemented and working** *(pricing/followers simulated; raw JSONL hygiene leak)* | `data/fetch_and_clean.py` deduplicates CC0 YouTube datasets (`27,823` posts, `5,073` anonymized creators) and merges CC-BY-4.0 Dexfluence benchmarks (`613` exact matches; `4,460` calibrated follower proxies). Raw `data/raw/dexfluence_creators.jsonl` was committed in `eff6d17`. |
-| 10 | Budget optimization calculations | **Fully implemented and working** | `optimize_campaign_budget()` solves MILP via `scipy.optimize.milp` (HiGHS), strictly enforcing `allocated <= budget_inr`, anti-concentration caps (`<=35%`), risk gates, and 1x/2x deliverable scaling (`1.78x`), plus Most-Followed baseline comparison. |
-| 11 | Campaign creation & editing | **Partially implemented** | Natural-language creation, approval, deliverable toggles (`1x`/`2x`), and exclusion recalculation work. Missing: UI control to **pin/add** specific creators (`pinned_creator_ids`), in-place prompt/title editing on saved campaigns, and accumulated exclusions in `RecommendationsView`. |
-| 12 | Dynamic budget recalculation | **Fully implemented and working** *(with minor state sync & revision-UI gaps)* | `/api/campaign/recalculate` + `BudgetOptimizerView.tsx` (`₹10L`, `₹6L`, `₹15L`, slider, custom INR) recompute MILP portfolios and diff metrics (`added`, `removed`, `retained`, deltas). Local `budgetInr` state in `BudgetOptimizerView` does not auto-sync when switching campaigns. |
-| 13 | Error handling & loading states | **Partially implemented** | `CommandCenterView` and `BudgetOptimizerView` handle loading & errors cleanly. `CreatorIntelView`, `TrendIntelView`, `CampaignAuditView`, `ModelEvalView`, `DashboardView` quick-run, and `SettingsView` lack explicit fetch error alerts or loading indicators. |
-| 14 | API key & environment variable security | **Partially implemented** | No committed secrets (`git grep` clean). However, `POST /api/settings` mutates a process-global `RUNTIME_OVERRIDES["gemini_api_key"]` without auth, and `CORS_ORIGINS` fallback allows `["*"]` alongside `allow_credentials=True`. |
-| 15 | Deployment readiness | **Broken in Docker / Partially ready for Vercel & Render** | `backend/Dockerfile` omits `ml/train_influencer_intel.py` needed by `influencer_intel.py:18`. Root `vercel.json` conflicts with `frontend/` root directory instructions. `render.yaml` lacks Python version pinning. Not yet deployed to live cloud hosts. |
-| 16 | GitHub documentation & reproducibility | **Partially implemented** | `README.md`, `ARCHITECTURE.md`, `DATASET_DOCUMENTATION.md`, `DEPLOYMENT.md`, 2-page PDF report, and 123s narrated MP4 demo exist locally. Branch `main` is 4 commits ahead of `origin/main` (unpushed); `av`/`pyttsx3` used by demo script are absent from `backend/requirements.txt`. |
+| 1 | Frontend pages, components & navigation | **Fully implemented and working** *(build/lint verified; live Chrome click-through blocked by remote debugging disabled)* | Landing page + Workspace (`workspace/page.tsx`) with all 11 modules, `<dialog>` modals, theme toggle, and Recharts visualizations compile with 0 ESLint/TS errors. |
+| 2 | Backend APIs & actual connectivity | **Fully implemented and working** | 17 REST endpoints including `DELETE /api/campaign/{id}`, live DB health ping in `/api/health`, strict validation, and verified FastAPI `TestClient` + Docker HTTP execution. |
+| 3 | Database configuration & persistence | **Fixed & Verified (Local + Docker Postgres 17; Remote Supabase awaits SQL run + `DATABASE_URL`)** | Unified schema (`supabase_schema.sql`, migrations `001` & `002`, `db.py`) across all 5 tables (`creators`, `campaigns`, `campaign_revisions`, `app_settings`, `model_evaluations`). Persists revisions, settings, approvals, and deletions; refuses SQLite fallback when `DATABASE_URL` fails or `APP_ENV=production` lacks `DATABASE_URL`. |
+| 4 | Authentication | **Not implemented** | No user login UI, session cookies, or JWT middleware in FastAPI/Next.js yet. Supabase RLS policies are defined in `supabase_schema.sql` for future multi-tenant Supabase Auth wiring. |
+| 5 | Trend Scout agent implementation | **Fully implemented and working** *(with temporal-gap caveat)* | `TrendScoutService` computes monthly niche metrics, historical shifts, custom damped Holt forecasts, confidence tiers, and Q2 2026 QoQ benchmarks. |
+| 6 | Influencer Intel agent implementation | **Fully implemented and working** | `InfluencerIntelService` runs `joblib` inference (`XGBoost Regressor` + CQR intervals), counterfactual attributions, `what_could_go_wrong` diagnostics, and uncertainty tiers. |
+| 7 | Campaign Auditor agent implementation | **Fully implemented and working** | `CampaignAuditorService` uses a trained 220-tree `IsolationForest` + peer z-scores, flags `INSUFFICIENT_EVIDENCE` (`<4` posts), and frames outputs as non-accusatory risk signals. |
+| 8 | Actual ML model training & inference | **Fully implemented and working** *(live Gemini LLM baseline unexecuted)* | Chronological train/cal/test split (`13,167 / 3,038 / 4,052`), zero leakage, beats Recent-3 Avg on `log_RMSE` (`0.9022` vs `0.9193`), 80%/90% CQR coverage (`77.74%` / `88.57%`). LLM baseline ran in `offline_prompt_proxy` mode without `GEMINI_API_KEY`. |
+| 9 | Dataset sources & preprocessing | **Fully implemented and working** *(pricing/followers simulated; raw JSONL hygiene open)* | `data/fetch_and_clean.py` deduplicates CC0 YouTube datasets (`27,823` posts, `5,073` anonymized creators) + CC-BY-4.0 Dexfluence benchmarks (`613` matched; `4,460` calibrated proxies). `data/raw/dexfluence_creators.jsonl` remains in git history from `eff6d17`. |
+| 10 | Budget optimization calculations | **Fully implemented and working** | `optimize_campaign_budget()` solves MILP via `scipy.optimize.milp` (HiGHS), enforcing `allocated <= budget_inr`, concentration caps, risk gates, `1x`/`2x` deliverables, and Most-Followed baseline comparison. |
+| 11 | Campaign creation & editing | **Partially implemented** | Natural-language creation, approval, deletion (`DELETE /api/campaign/{id}`), deliverable toggles, and exclusion recalculation work. Pending Priority 1: creator pin UI (`pinned_creator_ids`), in-place prompt editing, and accumulated exclusions in `RecommendationsView`. |
+| 12 | Dynamic budget recalculation | **Fully implemented and working** *(minor state sync & revision-UI gaps)* | `/api/campaign/recalculate` + `BudgetOptimizerView.tsx` recompute MILP portfolios and diff metrics. Pending Priority 1: auto-sync `budgetInr` on campaign switch and display `revisions` timeline in `CampaignHistoryView`. |
+| 13 | Error handling & loading states | **Partially implemented** | `CommandCenterView`, `BudgetOptimizerView`, and `SettingsView` render loading & error alerts cleanly. Remaining 6 views lack explicit error banners (Priority 1). |
+| 14 | API key & environment variable security | **Fixed (Single-Workspace Hardened; Auth Still Pending)** | Eliminated process-global `gemini_api_key` mutation (`POST /api/settings` rejects keys with `422`), moved user keys strictly to browser `sessionStorage` + per-request `X-Gemini-Api-Key` header, enforced non-wildcard CORS with `allow_credentials=False`, added input regex validators & security headers, sanitized exception logs, and moved real Supabase URL/key out of `.env.example` into `.gitignore`d `.env`. Multi-user auth/RBAC remains `Not implemented`. |
+| 15 | Deployment readiness | **Fixed & Container-Verified (Local Docker + Postgres 17); Live Cloud Pending** | `backend/Dockerfile` (`python:3.14.6-slim`, `libgomp1`, `COPY ml ./ml`, `.dockerignore`), pinned `backend/requirements.txt`, `.python-version`, `render.yaml` (`PYTHON_VERSION: 3.14.6`), and `frontend/vercel.json` (`Root Directory = frontend`) are consistent and container-tested. |
+| 16 | GitHub documentation & reproducibility | **Updated & Reproducible locally** | `supabase_schema.sql`, updated `README.md`, `docs/DEPLOYMENT.md`, `docs/ARCHITECTURE.md`, and `backend/app/verify_supabase_db.py` committed cleanly; live Supabase schema execution & cloud deployment remain manual post-setup steps. |
 
 ---
 
-## 3. Observed Automated Verification Results (Run 2026-12-25)
+## 3. Priority 0 Fixes Completed (Phase 2)
 
-| Check | Command | Observed Result |
-|---|---|---|
-| **Backend Pytest Suite** | `.\.venv\Scripts\python.exe -m pytest backend\tests -v` | **7/7 PASSED** in `16.97s` (`test_agents.py`, `test_api.py`, `test_ml_pipeline.py`, `test_optimizer.py`) |
-| **Frontend ESLint** | `cd frontend; npm run lint` | **PASSED** (Exit code `0`, 0 errors, 0 warnings) |
-| **Frontend Production Build** | `cd frontend; npm run build` | **PASSED** (`Next.js 16.5.3`, TypeScript finished in `8.1s`, static routes `/` and `/workspace` built) |
-| **Git Secret Scan** | `git grep -n -E "(AIza...\|sk-...\|supabase_service_role\|eyJhbGciOi)"` | **0 secrets found** across tracked source files |
-| **Live Chrome DevTools QA** | `browser` subagent -> `http://127.0.0.1:3000` | **BLOCKED** (`DevToolsActivePort` missing — Chrome remote debugging not enabled on host) |
-
----
-
-## 4. Detailed Findings by Section
-
-### A. Completed Functionality
-- Complete Next.js 16 landing page and 11-module workspace UI (`Dashboard`, `Campaign Workspace`, `AI Recommendations`, `Creator Intelligence`, `Trend Intelligence`, `Campaign Audit`, `Budget Optimizer`, `Prediction Evaluation`, `Reports & Exports`, `Campaign History`, `Settings`) with Light/Dark/System `color-scheme` support and native `<dialog>` modals.
-- FastAPI REST backend with 16 documented routes, Pydantic v2 validation, dynamic ReportLab PDF brief & CSV exports, and SQLite persistence.
-- End-to-end chronological ML pipeline (`XGBoost Regressor`, `HistGradientBoosting`, `RandomForest`, `Ridge`, split CQR 80%/90% intervals, counterfactual feature attributions), Isolation Forest auditor, Holt trend forecaster, and SciPy HiGHS MILP budget optimizer.
-- Official EnCode deliverables generated locally from verified artifacts: 2-page PDF (`docs/CREATORIQ_AI_EnCode2027_Report.pdf`) and 123s 1080p narrated demo (`docs/CREATORIQ_AI_Demo.mp4`).
-
-### B. Missing Functionality
-1. **Creator Pin / Add Flow in UI:** Backend `CampaignRecalculateRequest.pinned_creator_ids` exists, but neither `CreatorIntelView`, `RecommendationsView`, nor `BudgetOptimizerView` provides a UI button to pin/add an alternative creator into the active plan.
-2. **In-Place Campaign Editing & Revision Timeline View:** Users cannot edit an existing campaign's brief text/audience in place (`CampaignHistoryView` only reloads the plan), and `GET /api/campaign/{id}`'s `revisions` array is never displayed in the UI.
-3. **Authentication / Multi-Tenant Isolation:** No sign-in or JWT protection on API endpoints or workspace routes.
-4. **Live Browser End-to-End Verification:** Chrome remote debugging was unavailable during QA, so live browser interactions, Recharts DOM responsiveness, and client download behavior remain unverified in a live browser session.
-5. **Cloud Deployment:** Live Vercel, Render, and dedicated Supabase instances have not been provisioned/verified.
-
-### C. Critical & High-Severity Bugs
-1. **[CRITICAL — Deployment] `backend/Dockerfile` Missing `ml/` Module (`ModuleNotFoundError`):**
-   - `backend/app/services/influencer_intel.py:18` executes `from ml.train_influencer_intel import CATEGORICAL_FEATURES, NUMERIC_FEATURES`.
-   - `backend/Dockerfile:8-10` copies `data/processed`, `ml/artifacts`, and `backend`, omitting `ml/train_influencer_intel.py` and `ml/__init__.py`. The Docker container will fail on startup.
-2. **[HIGH — Persistence] PostgreSQL / Supabase Schema Divergence (`db.py` vs `001_initial_schema.sql`):**
-   - `supabase/migrations/001_initial_schema.sql` creates `public.creators`, `public.campaigns` (`uuid`), `public.campaign_revisions`, and `public.model_evaluations`.
-   - `backend/app/db.py:72-97` creates different tables (`creatoriq_campaigns` with `TEXT` primary keys and `creatoriq_campaign_revisions`), `db.py:254-275` returns `"revisions": []` hardcoded in the Postgres branch, and connection failures silently degrade to SQLite.
-3. **[HIGH — Optimizer UX] `RecommendationsView` Overwrites Exclusions (`workspace/page.tsx:107-120`):**
-   - Clicking `"Remove & Rebalance"` on a creator sends `excluded_creator_ids: [creatorId]` and resets `max_creator_share_pct: 35`, `risk_tolerance: "moderate"`. Removing a second creator drops the first exclusion, allowing the previously removed creator to re-enter the portfolio.
-4. **[MEDIUM — Optimizer Constraints] `pinned_creator_ids` Soft vs. Hard Constraint (`budget_optimizer.py:173-179`):**
-   - `lb_rows.append(0.0)` relies on a `1e9` objective bonus instead of a strict constraint, and `count_row` enforces `<= 10` creators without surfacing an explicit infeasibility warning if a user pins >10 creators or exceeds budget.
-5. **[MEDIUM — Settings Synchronization] `SettingsView` Guardrails Ignored by Workspace:**
-   - `POST /api/settings` updates `RUNTIME_OVERRIDES["default_max_creator_share_pct"]` and `RUNTIME_OVERRIDES["default_risk_tolerance"]`, but `CommandCenterView.tsx:52-53`, `BudgetOptimizerView.tsx:39-40`, and `CampaignGenerateRequest` ignore those server overrides and hardcode `35%` / `"moderate"`.
-6. **[MEDIUM — Race Condition & Silent Errors] Frontend State Gaps:**
-   - `workspace/page.tsx:79-89` fires `generatePlan` silently when `?prompt=` is present without showing a loading state in `CommandCenterView`.
-   - `CreatorIntelView`, `TrendIntelView`, `CampaignAuditView`, `ModelEvalView`, `SettingsView`, and `DashboardView` (`handleQuickSample`) do not render API error banners if requests fail.
-   - `BudgetOptimizerView` initializes `budgetInr` once via `useState`, so switching campaigns via `CampaignHistoryView` leaves stale budget input state until remounted.
-
-### D. Mock / Simulated vs. Real Implementations
-
-| Component | Status | Exact Boundary |
-|---|---|---|
-| Historical Post Metrics, Timestamps, Categories & Engagement | **Real** | 27,823 deduplicated public records from CC0 YouTube Trending datasets (`IN`, `US`, `GB`). |
-| Chronological ML Views/Engagement Forecasts & 80%/90% CQR Intervals | **Real** | Trained `XGBoost Regressor` + `HistGradientBoosting` quantiles serialized via `joblib`. |
-| Isolation Forest Risk Signals & Holt Trend Forecasts | **Real** | Fitted 220-tree `IsolationForest` + NumPy Holt linear damped model over monthly niche series. |
-| MILP Budget Optimization (`₹10L`, `₹6L`, custom) | **Real** | Live `scipy.optimize.milp` (HiGHS) optimization on every generation/recalculation. |
-| Creator Integration Prices (INR) & Unmatched Follower Counts | **Simulated (Explicitly Labeled)** | Grounded in Dexfluence Q2 2026 India Rate Card benchmarks (`CC-BY-4.0`); `613` channels use matched followers and `4,460` use `view_calibrated_proxy`. |
-| NLU Parsing & LLM Evaluation Baseline (`GEMINI_API_KEY` unset) | **Deterministic / Proxy Fallback** | Runs real `google-genai` (`gemini-helium`) when key is provided; currently runs `deterministic_fallback` NLU and `offline_prompt_proxy` (`log_RMSE = 1.3378`). |
-| Audience Age Demographics (`18-25`) | **Proxy Only** | YouTube trending CSVs contain no viewer age breakdown; age alignment relies on NLU niche/keyword matching. |
-
-### E. Security Issues
-1. **Shared Global Key Mutation (`backend/app/routers/model_eval.py:37-46`):** `POST /api/settings` writes user-submitted `gemini_api_key` into process-global `RUNTIME_OVERRIDES` without authentication, creating cross-user key leakage/override risk in multi-user deployments. (`X-Gemini-Api-Key` per-request header already works and should replace global key mutation.)
-2. **CORS Fallback (`backend/app/main.py:25-31`):** `allow_origins=settings.cors_origin_list or ["*"]` paired with `allow_credentials=True` violates browser CORS specs if `CORS_ORIGINS` is blank.
-3. **Unauthenticated Endpoints:** All campaign CRUD, settings, and export endpoints are publicly accessible without auth tokens.
-4. **Raw Creator File in Git History (`eff6d17`):** `data/raw/dexfluence_creators.jsonl` (containing public handles/names) was committed before anonymization; processed tables and all API/UI outputs remain strictly anonymized.
-
-### F. ML and Dataset Gaps
-1. **24-Month Temporal Gap (`2018-06` to `2020-07`):** `INvideos` ends June 2018 and `IN_youtube_trending_data` starts July 2020. `days_since_last_post` is capped at `180` days in `ml/train_influencer_intel.py:92`, and `TrendScoutService` applies Holt smoothing across monthly buckets as if 2018-06 and 2020-07 were consecutive months, then splices `2026` Dexfluence QoQ rates (`50%` weight).
-2. **Trending Selection Bias:** Public trending datasets capture viral/trending videos rather than median organic creator uploads; `XGBoost` beats `Creator Recent-3 Average` on `log_RMSE` (`0.9022` vs `0.9193`) and raw MAE/RMSE, while `Recent-3 Average` achieves lower `log_MAE` (`0.6479` vs `0.6763`).
-3. **Portfolio Cap & Risk Metric Consistency:** `budget_optimizer.py` caps selected creators at `10` and credits `HIGH_RISK_SIGNAL` baseline picks at `0.35x` in `_agg_baseline`, whereas `ml/evaluate_encode_checks.py` has no `10`-creator cap and uses `0.0x` for `HIGH_RISK_SIGNAL`.
-4. **Cold-Start Creators:** `3,656` of `5,073` creators (`72.1%`) have `<4` trending posts (`INSUFFICIENT_EVIDENCE`), relying on coarse niche/tier priors with wider uncertainty.
-
-### G. Deployment Issues
-1. **`backend/Dockerfile`:** Broken until `COPY ml ./ml` (or decoupling `NUMERIC_FEATURES`/`CATEGORICAL_FEATURES` into `backend/app/`) is added.
-2. **`vercel.json`:** Placed at repo root while `DEPLOYMENT.md` instructs setting Root Directory to `frontend/`. Either move `vercel.json` into `frontend/` or configure root monorepo build commands.
-3. **`render.yaml`:** Missing explicit `PYTHON_VERSION` pinning (`3.12`/`3.14`), risking pickle incompatibility across Python/scikit-learn versions.
-4. **Demo Script Dependencies:** `docs/generate_demo_video.py` requires `av` and `pyttsx3`, which are not listed in `backend/requirements.txt` (consider a separate `docs/requirements-media.txt`).
+1. **Docker ML Packaging & Startup (`backend/Dockerfile`, `.dockerignore`, `ml/__init__.py`):**
+   - Pinned base image to `FROM python:3.14.6-slim` (matching `ml/artifacts/*.joblib`), added `libgomp1` for XGBoost/Scikit-learn OpenMP kernels, copied full `ml/` package + `data/processed/` + `backend/`, added `.dockerignore`, non-root `appuser`, and `/api/health` `HEALTHCHECK`.
+2. **Supabase / PostgreSQL Unification (`supabase_schema.sql`, `supabase/migrations/001_initial_schema.sql`, `002_schema_alignment.sql`, `backend/app/db.py`, `backend/app/routers/campaign.py`, `backend/app/routers/health.py`, `backend/app/main.py`):**
+   - Aligned table & column names across all 5 tables (`creators`, `campaigns`, `campaign_revisions`, `app_settings`, `model_evaluations`), fixed PostgreSQL `get_campaign()` returning hardcoded `"revisions": []`, added `DELETE /api/campaign/{id}` + cascade revision deletion, persisted non-secret settings in `app_settings`, enforced `sslmode="require"` on Supabase hosts, added initial catalog sync (`5,073` creators + `model_evaluations`), added live DB `ping()` to `/api/health`, and disabled silent SQLite fallback whenever `DATABASE_URL` fails or `APP_ENV=production` lacks `DATABASE_URL`.
+3. **Security Hardening (`backend/app/config.py`, `schemas.py`, `main.py`, `routers/model_eval.py`, `routers/campaign.py`, `routers/creators.py`, `services/nlu.py`, `services/orchestrator.py`, `frontend/.../SettingsView.tsx`, `.env.example`):**
+   - Removed mutable global `gemini_api_key` state (`SettingsUpdateRequest` `extra="forbid"` rejects API keys in body), kept user keys solely in `sessionStorage` + per-request `X-Gemini-Api-Key`, enforced explicit non-wildcard `CORS_ORIGINS` with `allow_credentials=False`, added path/payload validation preventing `Content-Disposition` injection & whitespace bypasses, added HTTP security headers, and moved Supabase values to gitignored `.env` while keeping `.env.example` strictly placeholder-only.
+   - *Explicit boundary:* Multi-user authentication and per-tenant API authorization remain unimplemented until Supabase Auth JWT verification is added.
+4. **Vercel, Render & Dependency Pinning (`frontend/vercel.json`, `render.yaml`, `.python-version`, `backend/requirements.txt`):**
+   - Removed broken root `vercel.json` and placed `frontend/vercel.json` (`framework: "nextjs"`, `npm ci`, `npm run build`, `.next`) matching `Root Directory = frontend`.
+   - Pinned `PYTHON_VERSION=3.14.6` across `.python-version`, `render.yaml`, and `backend/Dockerfile`, and pinned exact versions (including `psycopg[binary]==3.3.11`) in `backend/requirements.txt`.
 
 ---
 
-## 5. Prioritized Development Roadmap (Pending Your Approval)
+## 4. Remaining Scope (Pending Priority 1 & 2 / Manual Steps)
 
-### Priority 0 — Critical Fixes (Before Cloud Deploy / Judging)
-1. Fix `backend/Dockerfile` to copy `ml/__init__.py` and `ml/train_influencer_intel.py` (or move shared feature schema constants into `backend/app/ml_constants.py`) and verify Docker build + `/api/health`.
-2. Align `backend/app/db.py` PostgreSQL queries/tables with `supabase/migrations/001_initial_schema.sql` (or unify table names cleanly) and load `revisions` in the Postgres `get_campaign()` path without swallowing connection errors silently.
-3. Remove process-global `gemini_api_key` mutation from `POST /api/settings` (use per-request `X-Gemini-Api-Key` header exclusively when entered in UI) and tighten CORS fallback (`["http://localhost:3000"]`).
-4. Fix `vercel.json` placement/config for `frontend/` and pin `PYTHON_VERSION` in `render.yaml`.
-
-### Priority 1 — Functional & UX Completeness
-5. Fix exclusion accumulation in `RecommendationsView` / `workspace/page.tsx` and add a **"Pin / Include in Plan"** action in `CreatorIntelView` & `RecommendationsView` wired to `pinned_creator_ids`.
-6. Sync `BudgetOptimizerView` state (`budgetInr`, `objective`, `excludedIds`) whenever `activePlan` changes, load server settings defaults into `CommandCenterView` & `BudgetOptimizerView`, and render saved `revisions` timeline in `CampaignHistoryView`.
-7. Add explicit error banners & retry buttons to `CreatorIntelView`, `TrendIntelView`, `CampaignAuditView`, `ModelEvalView`, `SettingsView`, and `DashboardView` quick-run, plus loading indicator during `?prompt=` auto-launch.
-8. Add `ml/__init__.py`, unify `HIGH_RISK_SIGNAL` penalty (`0.0x`) across `budget_optimizer.py` and `evaluate_encode_checks.py`, and remove `data/raw/dexfluence_creators.jsonl` from git tracking (`git rm --cached`) if strict anonymization of git tree is desired.
-
-### Priority 2 — Live Verification & Cloud Release
-9. Re-run **Chrome DevTools live browser QA** across all 11 workspace tabs, modals, and CSV/PDF downloads once Chrome remote debugging is enabled (`chrome://inspect/#remote-debugging`).
-10. Push commits to `origin/main` (`https://github.com/harshkunpara/CREATORIQ-AI.git`), optionally run live `gemini-helium` evaluation with `GEMINI_API_KEY`, and deploy Frontend (Vercel) + Backend (Render) + Supabase.
+1. **Hosted Supabase Activation (Manual User Step + Final Live Check):**
+   - Run `supabase_schema.sql` in the Supabase Dashboard SQL Editor for project `lwlvyjetnbjfiewniwaq`, set `DATABASE_URL` in `.env`, and run `python -m backend.app.verify_supabase_db` to verify live cloud Supabase persistence.
+2. **Priority 1 — Functional & UX Completeness (Next Development Phase):**
+   - Accumulate `excluded_creator_ids` across multiple exclusions in `RecommendationsView` / `workspace/page.tsx` and expose creator pinning (`pinned_creator_ids`) in the UI.
+   - Sync `BudgetOptimizerView` local state when `activePlan` changes, propagate server settings defaults into workspace forms, render revision history in `CampaignHistoryView`, and add error alerts across the 6 remaining views.
+   - Standardize `HIGH_RISK_SIGNAL` penalty (`0.0x`) across `budget_optimizer.py` and `evaluate_encode_checks.py`, and untrack `data/raw/dexfluence_creators.jsonl` if strict raw-tree cleanup is desired.
+3. **Priority 2 — Auth, Live Browser QA & Production Cloud Release:**
+   - Implement Supabase Auth JWT verification in FastAPI if multi-user tenancy is required.
+   - Run Chrome DevTools browser QA across all 11 workspace views once remote debugging is enabled, push commits to `origin/main`, and verify deployed Vercel + Render + Supabase instances.
