@@ -16,10 +16,12 @@
                                        v
 +-----------------------------------------------------------------------------+
 | FastAPI Backend (:8000, Python 3.14.6 / Docker-ready)                       |
-|  - NLU Service: google-genai (gemini-helium) + Deterministic Fallback       |
+|  - NLU & Revision Copilot: google-genai (gemini-helium, 12s fail-fast) + NLP  |
 |  - Multi-Agent Orchestrator (Trend Scout + Influencer Intel + Auditor)      |
+|  - Unified Decision Summary + Categorized Rejection Explanations            |
 |  - Constrained Budget Optimizer (scipy.optimize.milp HiGHS solver)          |
 |  - Unified Repository (Supabase PostgreSQL required in prod; SQLite in dev) |
+|    -> Revisions w/ manager_instruction, v1 preservation & non-destructive restore|
 |    -> Tables: creators, campaigns, campaign_revisions, app_settings, evals  |
 |  - Security Middleware: non-wildcard CORS, X-Frame-Options, nosniff, no key |
 |  - Dynamic Export Engine (Campaign Brief PDF + Creator Allocation CSV)      |
