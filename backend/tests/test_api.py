@@ -121,3 +121,14 @@ def test_full_campaign_workflow_api() -> None:
         assert s_upd.status_code == 200
         assert s_upd.json()["default_max_creator_share_pct"] == 30.0
         client.post("/api/settings", json={"default_max_creator_share_pct": 35.0})
+
+        # 11. Delete disposable campaign & verify cascade cleanup
+        gen_tmp = client.post(
+            "/api/campaign/generate-plan",
+            json={"prompt": "Temporary campaign to verify delete endpoint with 5 lakh budget."},
+        )
+        assert gen_tmp.status_code == 200
+        tmp_cid = gen_tmp.json()["campaign_id"]
+        del_res = client.delete(f"/api/campaign/{tmp_cid}")
+        assert del_res.status_code == 200
+        assert client.get(f"/api/campaign/{tmp_cid}").status_code == 404

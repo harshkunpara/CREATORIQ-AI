@@ -17,6 +17,7 @@ router = APIRouter(prefix="/api", tags=["health"])
 def get_health(request: Request) -> dict:
     orchestrator = request.app.state.orchestrator
     repo = request.app.state.repo
+    repo.ping()
     manifest = json.loads((PROCESSED_DIR / "dataset_manifest.json").read_text(encoding="utf-8"))
     model_meta = json.loads((ARTIFACTS_DIR / "model_metadata.json").read_text(encoding="utf-8"))
     return {
@@ -24,6 +25,7 @@ def get_health(request: Request) -> dict:
         "service": "CREATORIQ AI Backend",
         "version": "1.0.0",
         "database_backend": repo.backend_kind,
+        "database_status": "ok",
         "primary_ml_model": model_meta["best_model_name"],
         "total_creators_loaded": int(len(orchestrator.scored_creators)),
         "total_dedup_posts": manifest["counts"]["total_dedup_posts"],

@@ -96,6 +96,11 @@ export const api = {
   getCampaignDetail: (campaignId: string) =>
     apiFetch<{ id: string; status: string; plan: CampaignPlan; revisions: unknown[] }>(`/api/campaign/${campaignId}`),
 
+  deleteCampaign: (campaignId: string) =>
+    apiFetch<{ status: string; campaign_id: string }>(`/api/campaign/${campaignId}`, {
+      method: "DELETE",
+    }),
+
   listCreators: (params: {
     search?: string;
     niche?: string;

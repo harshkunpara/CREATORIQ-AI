@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     database_url: str = ""
     sqlite_path: str = str(ROOT_DIR / "creatoriq.db")
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+    supabase_secret_key: str = ""
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-helium"

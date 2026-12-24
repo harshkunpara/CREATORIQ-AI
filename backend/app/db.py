@@ -45,6 +45,10 @@ class CampaignRepository:
         self.db_path = db_path or settings.sqlite_path
         resolved_url = settings.database_url if database_url is None else database_url
         self.database_url = resolved_url.strip()
+        if not self.database_url and database_url is None and settings.app_env.strip().lower() == "production":
+            raise DatabaseError(
+                "DATABASE_URL is required when APP_ENV=production; SQLite fallback is disabled in production."
+            )
         self.backend_kind = "postgresql" if self.database_url else "sqlite"
 
         if self.backend_kind == "sqlite":
@@ -66,7 +70,10 @@ class CampaignRepository:
             raise DatabaseError("PostgreSQL configured via DATABASE_URL, but psycopg driver is not installed.") from exc
 
         try:
-            return psycopg.connect(self.database_url, connect_timeout=5, prepare_threshold=None)
+            connect_kwargs: dict[str, Any] = {"connect_timeout": 5, "prepare_threshold": None}
+            if ".supabase." in self.database_url and "sslmode=" not in self.database_url.lower():
+                connect_kwargs["sslmode"] = "require"
+            return psycopg.connect(self.database_url, **connect_kwargs)
         except Exception as exc:
             logger.error("PostgreSQL connection error (%s)", type(exc).__name__)
             raise DatabaseError(
@@ -1026,3 +1033,24 @@ class CampaignRepository:
             except Exception as exc:
                 logger.error("PostgreSQL list_campaigns failed (%s)", type(exc).__name__)
                 raise DatabaseError(f"Failed to list campaigns from PostgreSQL ({type(exc).__name__}).") from exc
+
+    def delete_campaign(self, campaign_id: str) -> bool:
+        if self.backend_kind == "sqlite":
+            try:
+                with self._connect_sqlite() as conn:
+                    cur = conn.execute("DELETE FROM campaigns WHERE id = ?", (campaign_id,))
+                    return cur.rowcount > 0
+            except sqlite3.Error as exc:
+                logger.exception("SQLite delete_campaign failed (%s)", type(exc).__name__)
+                raise DatabaseError(f"Failed to delete campaign ({type(exc).__name__}).") from exc
+
+        with self._connect_postgres() as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("DELETE FROM public.campaigns WHERE id = %s;", (campaign_id,))
+                    deleted = cur.rowcount > 0
+                conn.commit()
+                return deleted
+            except Exception as exc:
+                logger.error("PostgreSQL delete_campaign failed (%s)", type(exc).__name__)
+                raise DatabaseError(f"Failed to delete campaign in PostgreSQL ({type(exc).__name__}).") from exc

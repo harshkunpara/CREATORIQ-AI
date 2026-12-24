@@ -129,6 +129,18 @@ def approve_campaign(
     return updated
 
 
+@router.delete("/{campaign_id}")
+def delete_campaign(
+    request: Request,
+    campaign_id: str = CampaignIdPath,
+) -> dict:
+    repo = request.app.state.repo
+    deleted = repo.delete_campaign(campaign_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Campaign '{campaign_id}' not found.")
+    return {"status": "deleted", "campaign_id": campaign_id}
+
+
 @router.get("/{campaign_id}/export/csv")
 def export_campaign_csv(
     request: Request,

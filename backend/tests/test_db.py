@@ -125,6 +125,18 @@ def test_sqlite_full_lifecycle_revisions_settings_and_creators(tmp_path: Path) -
     assert len(history) == 1
     assert history[0]["id"] == cid
 
+    assert repo.delete_campaign(cid) is True
+    assert repo.get_campaign(cid) is None
+    assert repo.delete_campaign(cid) is False
+
+
+def test_production_without_database_url_fails_without_sqlite_fallback(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("backend.app.config.settings.app_env", "production")
+    monkeypatch.setattr("backend.app.config.settings.database_url", "")
+    with pytest.raises(DatabaseError):
+        CampaignRepository(db_path=str(tmp_path / "blocked.db"))
+    assert not (tmp_path / "blocked.db").exists()
+
 
 def test_sqlite_migrates_legacy_column_names(tmp_path: Path) -> None:
     db_file = tmp_path / "legacy.db"
@@ -187,6 +199,7 @@ def test_postgres_queries_use_unified_schema_and_return_revisions(monkeypatch: p
     class FakeCursor:
         def __init__(self) -> None:
             self._rows: list[tuple] = []
+            self.rowcount: int = 0
 
         def __enter__(self):
             return self
@@ -197,6 +210,7 @@ def test_postgres_queries_use_unified_schema_and_return_revisions(monkeypatch: p
         def execute(self, sql: str, params=None) -> None:
             norm = " ".join(sql.split())
             executed.append((norm, params))
+            self.rowcount = 1 if "DELETE FROM public.campaigns" in norm else 0
             if "SELECT 1;" in norm:
                 self._rows = [(1,)]
             elif "FROM information_schema.columns" in norm:
@@ -304,3 +318,5 @@ def test_postgres_queries_use_unified_schema_and_return_revisions(monkeypatch: p
     assert any("public.campaigns" in sql for sql, _ in executed)
     assert any("public.campaign_revisions" in sql for sql, _ in executed)
     assert any("public.app_settings" in sql for sql, _ in executed)
+    assert repo.delete_campaign("CMP-PG1234") is True
+    assert any("DELETE FROM public.campaigns" in sql for sql, _ in executed)
