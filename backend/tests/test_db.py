@@ -119,7 +119,26 @@ def test_sqlite_full_lifecycle_revisions_settings_and_creators(tmp_path: Path) -
     assert approved["approved_by"] == "QA Reviewer"
     assert approved["revision_number"] == 2
     assert len(approved["revisions"]) == 1
+    assert approved["revisions"][0]["revision_id"] == rev_id
     assert approved["revisions"][0]["new_budget_inr"] == 600_000
+
+    # Baseline ensure + restore previous revision non-destructively
+    rev1_id = repo.add_revision(
+        campaign_id=cid,
+        revision_number=1,
+        prev_budget=1_000_000,
+        new_budget=1_000_000,
+        diff={"budget_delta_inr": 0, "tradeoff_notes": ["Original v1"]},
+        plan=plan_v1,
+        manager_instruction="Initial brief",
+    )
+    restored = repo.restore_revision(cid, rev1_id)
+    assert restored is not None
+    assert restored["updated_plan"]["revision_number"] == 3
+    assert restored["updated_plan"]["total_budget_inr"] == 1_000_000
+    after_restore = repo.get_campaign(cid)
+    assert after_restore is not None
+    assert len(after_restore["revisions"]) == 3
 
     history = repo.list_campaigns(limit=10)
     assert len(history) == 1
@@ -244,9 +263,13 @@ def test_postgres_queries_use_unified_schema_and_return_revisions(monkeypatch: p
                         fake_now,
                     )
                 ]
+            elif "FROM public.campaign_revisions WHERE campaign_id = %s AND id = %s" in norm:
+                self._rows = [
+                    ("REV-PG0001", "CMP-PG1234", 1, "Initial brief", 1_000_000, 1_000_000, {"budget_delta_inr": 0}, stored_plan, fake_now),
+                ]
             elif "FROM public.campaign_revisions WHERE campaign_id = %s" in norm:
                 self._rows = [
-                    (2, 1_000_000, 600_000, {"budget_delta_inr": -400_000}, fake_now),
+                    ("REV-PG0002", "CMP-PG1234", 2, "Reduce budget to 6L", 1_000_000, 600_000, {"budget_delta_inr": -400_000}, fake_now),
                 ]
             elif "FROM public.campaigns ORDER BY updated_at DESC" in norm:
                 self._rows = [
@@ -306,13 +329,17 @@ def test_postgres_queries_use_unified_schema_and_return_revisions(monkeypatch: p
     assert repo.get_settings()["default_max_creator_share_pct"] == 25.0
 
     repo.save_campaign(_sample_plan(cid="CMP-PG1234", budget=1_000_000, rev=1), "Launch sunscreen")
-    repo.add_revision("CMP-PG1234", 2, 1_000_000, 600_000, {"budget_delta_inr": -400_000}, stored_plan)
+    repo.add_revision("CMP-PG1234", 2, 1_000_000, 600_000, {"budget_delta_inr": -400_000}, stored_plan, "Reduce to 6L")
     detail = repo.get_campaign("CMP-PG1234")
     listing = repo.list_campaigns(limit=5)
 
     assert detail is not None
     assert len(detail["revisions"]) == 1
+    assert detail["revisions"][0]["revision_id"] == "REV-PG0002"
     assert detail["revisions"][0]["revision_number"] == 2
+    restored_pg = repo.restore_revision("CMP-PG1234", "REV-PG0001")
+    assert restored_pg is not None
+    assert restored_pg["updated_plan"]["revision_number"] == 3
     assert len(listing) == 1
     assert all("creatoriq_campaigns" not in sql for sql, _ in executed)
     assert any("public.campaigns" in sql for sql, _ in executed)
