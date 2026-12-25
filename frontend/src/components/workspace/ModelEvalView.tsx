@@ -12,6 +12,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CHART_COLORS, LIGHT_AXIS_TICK, LIGHT_TOOLTIP_STYLE } from "@/components/ui/ChartTheme";
+import { Badge, ErrorAlert, KpiCard, SectionHeader, SkeletonCard, SkeletonTable, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { api } from "@/lib/api";
 import { formatCountCompact, formatINR } from "@/lib/formatters";
 
@@ -76,25 +78,56 @@ export function ModelEvalView() {
     evaluation: EvaluationReportPayload;
     dataset_manifest: Record<string, unknown>;
   } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
     api
       .getModelEvaluation()
       .then((res) => {
-        if (active) setPayload(res as { evaluation: EvaluationReportPayload; dataset_manifest: Record<string, unknown> });
+        if (!active) return;
+        setPayload(res as { evaluation: EvaluationReportPayload; dataset_manifest: Record<string, unknown> });
+        setErrorMsg(null);
       })
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (active) setErrorMsg(err instanceof Error ? err.message : "Failed to load ML validation report.");
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadNonce]);
 
-  if (loading || !payload) {
-    return <div className="surface-card p-8 text-center text-sm text-muted">Loading EnCode 2027 model validation artifacts...</div>;
+  if (errorMsg) {
+    return (
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Research Validation"
+          title="Model Evaluation & Research Validation"
+          description="Chronological EnCode 2027 evaluation across all four verification benchmarks."
+        />
+        <ErrorAlert title="Model Evaluation Unavailable" message={errorMsg} onRetry={() => setReloadNonce((n) => n + 1)} />
+      </div>
+    );
+  }
+
+  if (!payload) {
+    return (
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Research Validation"
+          title="Model Evaluation & Research Validation"
+          description="Loading EnCode 2027 model validation artifacts..."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <SkeletonCard rows={1} />
+          <SkeletonCard rows={1} />
+          <SkeletonCard rows={1} />
+          <SkeletonCard rows={1} />
+        </div>
+        <SkeletonTable rows={4} />
+      </div>
+    );
   }
 
   const ev = payload.evaluation;
@@ -137,63 +170,54 @@ export function ModelEvalView() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Model Evaluation &amp; Research Validation</h1>
-        <p className="text-sm text-muted mt-0.5">
-          All four official EnCode 2027 checks computed chronologically on real public post data (zero fabricated metrics).
-        </p>
-      </div>
+      <SectionHeader
+        eyebrow="Research Validation"
+        title="Model Evaluation & Research Validation"
+        description="All four official EnCode 2027 checks computed chronologically on real public post data (zero fabricated metrics)."
+        badge={<Badge tone="emerald">Zero Data Leakage</Badge>}
+      />
 
       {/* Dataset & Split Summary */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="surface-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted font-semibold">
-            <span>Deduplicated Posts</span>
-            <Database className="h-4 w-4 text-blue-500" aria-hidden="true" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono">{Number(ds.total_dedup_posts || 0).toLocaleString("en-IN")}</p>
-          <p className="text-xs text-muted">{Number(ds.total_creators || 0).toLocaleString("en-IN")} anonymized creators</p>
-        </div>
-        <div className="surface-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted font-semibold">
-            <span>Train / Cal / Test Split</span>
-            <Layers className="h-4 w-4 text-violet-500" aria-hidden="true" />
-          </div>
-          <p className="text-lg font-extrabold font-mono">
-            {splits.train_count} / {splits.calibration_count} / {splits.test_count}
-          </p>
-          <p className="text-[11px] text-muted">Test: {splits.test_period}</p>
-        </div>
-        <div className="surface-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted font-semibold">
-            <span>Selected Primary Model</span>
-            <BarChart3 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          </div>
-          <p className="text-lg font-extrabold">{c1.primary_model}</p>
-          <p className="text-xs text-muted">
-            Log RMSE {c2.primary_ml?.log_rmse} ({(c2.ml_vs_recent_avg_log_rmse_improvement_pct ?? 0) >= 0 ? "+" : ""}
-            {c2.ml_vs_recent_avg_log_rmse_improvement_pct ?? 0}% vs Recent-Avg)
-          </p>
-        </div>
-        <div className="surface-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs text-muted font-semibold">
-            <span>CQR Empirical Coverage</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          </div>
-          <p className="text-lg font-extrabold font-mono">
-            {c3.overall?.empirical_coverage_80_pct}% / {c3.overall?.empirical_coverage_90_pct}%
-          </p>
-          <p className="text-xs text-muted">Target 80% &amp; 90% future test intervals</p>
-        </div>
+        <KpiCard
+          label="Deduplicated Posts"
+          value={<span className="font-mono">{Number(ds.total_dedup_posts || 0).toLocaleString("en-IN")}</span>}
+          sublabel={`${Number(ds.total_creators || 0).toLocaleString("en-IN")} anonymized creators`}
+          icon={<Database className="h-4 w-4" />}
+          tone="indigo"
+        />
+        <KpiCard
+          label="Train / Cal / Test Split"
+          value={<span className="font-mono text-lg">{splits.train_count} / {splits.calibration_count} / {splits.test_count}</span>}
+          sublabel={`Test: ${splits.test_period}`}
+          icon={<Layers className="h-4 w-4" />}
+          tone="violet"
+        />
+        <KpiCard
+          label="Selected Primary Model"
+          value={<span className="text-lg">{c1.primary_model}</span>}
+          sublabel={`Log RMSE ${c2.primary_ml?.log_rmse} (${(c2.ml_vs_recent_avg_log_rmse_improvement_pct ?? 0) >= 0 ? "+" : ""}${c2.ml_vs_recent_avg_log_rmse_improvement_pct ?? 0}% vs Recent-Avg)`}
+          icon={<BarChart3 className="h-4 w-4" />}
+          tone="emerald"
+        />
+        <KpiCard
+          label="CQR Empirical Coverage"
+          value={<span className="font-mono text-emerald-700">{c3.overall?.empirical_coverage_80_pct}% / {c3.overall?.empirical_coverage_90_pct}%</span>}
+          sublabel="Target 80% & 90% future test intervals"
+          icon={<CheckCircle2 className="h-4 w-4" />}
+          tone="emerald"
+        />
       </div>
 
       {/* Check 1 & 2: Chronological Models & Baselines */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="surface-card p-6 lg:col-span-7 space-y-4">
-          <h2 className="text-base font-bold">Check 1: Chronological Model Comparison (Future Test Fold)</h2>
+        <SurfaceCard className="lg:col-span-7 space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Check 1: Chronological Model Comparison (Future Test Fold)
+          </h2>
           <div className="table-region" tabIndex={0} role="region" aria-label="Chronological model comparison">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[var(--bg-elevated)] text-muted">
+              <thead className="text-slate-600">
                 <tr>
                   <th scope="col" className="px-3.5 py-2.5 font-semibold">Model Family</th>
                   <th scope="col" className="px-3.5 py-2.5 font-semibold">Log RMSE</th>
@@ -202,55 +226,62 @@ export function ModelEvalView() {
                   <th scope="col" className="px-3.5 py-2.5 font-semibold">Median APE</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {modelRows.map((m) => (
-                  <tr key={m.name} className={m.name === c1.primary_model ? "bg-blue-500/8 font-semibold" : ""}>
-                    <td className="px-3.5 py-2.5">
-                      {m.name}
-                      {m.name === c1.primary_model && (
-                        <span className="ml-2 rounded bg-blue-500/15 px-1.5 py-0.5 text-[10px] text-blue-500">Primary</span>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-mono">{m.log_rmse}</td>
-                    <td className="px-3.5 py-2.5 font-mono">{m.log_mae}</td>
-                    <td className="px-3.5 py-2.5 font-mono">{m.r2_log}</td>
-                    <td className="px-3.5 py-2.5 font-mono">{m.median_ape_pct}%</td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-200">
+                {modelRows.map((m) => {
+                  const isPrimary = m.name === c1.primary_model;
+                  return (
+                    <tr key={m.name} className={isPrimary ? "bg-indigo-50/70 font-semibold text-slate-900" : "text-slate-700"}>
+                      <td className="px-3.5 py-2.5">
+                        <span className="inline-flex items-center gap-2">
+                          <span>{m.name}</span>
+                          {isPrimary && <Badge tone="indigo">Primary</Badge>}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums">{m.log_rmse}</td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums">{m.log_mae}</td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums">{m.r2_log}</td>
+                      <td className="px-3.5 py-2.5 font-mono tabular-nums">{m.median_ape_pct}%</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          <p className="text-[11px] text-muted">
+          <p className="text-[11px] text-slate-500">
             Train Period: {splits.train_period} · Calibration Period: {splits.calibration_period} · Held-Out Future Test: {splits.test_period}
           </p>
-        </div>
+        </SurfaceCard>
 
-        <div className="surface-card p-6 lg:col-span-5 space-y-3">
-          <h2 className="text-base font-bold">Check 2: vs. Recent-Avg &amp; LLM Baselines</h2>
-          <p className="text-xs text-muted">{c2.llm_baseline?.note}</p>
+        <SurfaceCard className="lg:col-span-5 space-y-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Check 2: vs. Recent-Avg &amp; LLM Baselines</h2>
+            <p className="text-xs text-slate-500 mt-0.5">{c2.llm_baseline?.note}</p>
+          </div>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={baselineChart}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                <XAxis dataKey="model" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 11 }} width={40} />
-                <Tooltip />
-                <Legend />
-                <Bar dataKey="log_rmse" name="Log RMSE (Lower Better)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="log_mae" name="Log MAE (Lower Better)" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+              <BarChart data={baselineChart} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                <XAxis dataKey="model" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: CHART_COLORS.grid }} />
+                <YAxis tick={LIGHT_AXIS_TICK} axisLine={false} tickLine={false} width={40} />
+                <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Bar dataKey="log_rmse" name="Log RMSE (Lower Better)" fill={CHART_COLORS.indigo} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="log_mae" name="Log MAE (Lower Better)" fill={CHART_COLORS.violet} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </SurfaceCard>
       </div>
 
       {/* Check 3 & 4: Calibration + Selection Benchmark */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="surface-card p-6 space-y-4">
-          <h2 className="text-base font-bold">Check 3: Prediction Interval Calibration by Creator History</h2>
+        <SurfaceCard className="space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Check 3: Prediction Interval Calibration by Creator History
+          </h2>
           <div className="table-region" tabIndex={0} role="region" aria-label="Interval calibration by creator history">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[var(--bg-elevated)] text-muted">
+              <thead className="text-slate-600">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-semibold">History Depth</th>
                   <th scope="col" className="px-4 py-2.5 font-semibold">Test Samples</th>
@@ -258,89 +289,101 @@ export function ModelEvalView() {
                   <th scope="col" className="px-4 py-2.5 font-semibold">90% Coverage</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
+              <tbody className="divide-y divide-slate-200">
                 {calibBuckets.map((b) => (
-                  <tr key={b.bucket}>
-                    <td className="px-4 py-2.5 font-semibold">{b.bucket}</td>
-                    <td className="px-4 py-2.5 font-mono">{b.sample_count}</td>
-                    <td className="px-4 py-2.5 font-mono text-emerald-500">{b.empirical_80_pct}%</td>
-                    <td className="px-4 py-2.5 font-mono text-blue-500">{b.empirical_90_pct}%</td>
+                  <tr key={b.bucket} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5 font-semibold text-slate-900">{b.bucket}</td>
+                    <td className="px-4 py-2.5 font-mono tabular-nums text-slate-700">{b.sample_count}</td>
+                    <td className="px-4 py-2.5 font-mono font-semibold text-emerald-700 tabular-nums">
+                      {b.empirical_80_pct}%
+                    </td>
+                    <td className="px-4 py-2.5 font-mono font-semibold text-indigo-700 tabular-nums">
+                      {b.empirical_90_pct}%
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </SurfaceCard>
 
-        <div className="surface-card p-6 space-y-4">
-          <h2 className="text-base font-bold">Check 4: Selection vs. Most-Followed (Identical Budget)</h2>
+        <SurfaceCard className="space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">
+            Check 4: Selection vs. Most-Followed (Identical Budget)
+          </h2>
           <div className="grid gap-3 sm:grid-cols-2 text-xs">
             {[
               { label: "₹10,00,000 Budget", data: c4.budget_10_lakh },
               { label: "₹6,00,000 Budget", data: c4.budget_6_lakh },
             ].map((sc) => (
               <div key={sc.label} className="surface-elevated p-4 space-y-2">
-                <p className="font-bold text-sm">{sc.label}</p>
-                <p>
-                  <span className="text-muted">CreatorIQ MILP:</span>{" "}
-                  <strong className="font-mono text-emerald-500">
+                <p className="font-semibold text-sm text-slate-900">{sc.label}</p>
+                <p className="text-slate-700 tabular-nums">
+                  <span className="text-slate-500">CreatorIQ MILP:</span>{" "}
+                  <strong className="font-mono text-emerald-700">
                     {formatCountCompact(sc.data?.creatoriq_optimized?.expected_authentic_engagements || 0)} eng.
                   </strong>{" "}
-                  ({sc.data?.creatoriq_optimized?.creators || 0} creators, {formatINR(sc.data?.creatoriq_optimized?.total_spend_inr || 0)})
+                  ({sc.data?.creatoriq_optimized?.creators || 0} creators,{" "}
+                  {formatINR(sc.data?.creatoriq_optimized?.total_spend_inr || 0)})
                 </p>
-                <p>
-                  <span className="text-muted">Most-Followed:</span>{" "}
-                  <strong className="font-mono">
+                <p className="text-slate-700 tabular-nums">
+                  <span className="text-slate-500">Most-Followed:</span>{" "}
+                  <strong className="font-mono text-slate-900">
                     {formatCountCompact(sc.data?.most_followed_baseline?.expected_authentic_engagements || 0)} eng.
                   </strong>{" "}
-                  ({sc.data?.most_followed_baseline?.creators || 0} creators, {formatINR(sc.data?.most_followed_baseline?.total_spend_inr || 0)})
+                  ({sc.data?.most_followed_baseline?.creators || 0} creators,{" "}
+                  {formatINR(sc.data?.most_followed_baseline?.total_spend_inr || 0)})
                 </p>
-                <p className="font-bold text-blue-500 pt-1 border-t border-[var(--border-subtle)]">
+                <p className="font-semibold text-indigo-700 pt-1.5 border-t border-slate-200 tabular-nums">
                   Authentic Engagement Lift: +{sc.data?.authentic_engagement_lift_pct || 0}%
                 </p>
               </div>
             ))}
           </div>
-          <p className="text-[11px] text-muted">{c4.pricing_disclaimer}</p>
-        </div>
+          <p className="text-[11px] text-slate-500">{c4.pricing_disclaimer}</p>
+        </SurfaceCard>
       </div>
 
       {/* Feature Importance + Limitations */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="surface-card p-6 space-y-3">
-          <h2 className="text-base font-bold">Top Permutation Feature Importances (Calibration Fold)</h2>
-          <div className="space-y-2">
+        <SurfaceCard className="space-y-3.5">
+          <h2 className="text-base font-semibold text-slate-900">
+            Top Permutation Feature Importances (Calibration Fold)
+          </h2>
+          <div className="space-y-2.5">
             {featImp.slice(0, 8).map((f) => (
               <div key={f.feature} className="space-y-1 text-xs">
-                <div className="flex justify-between font-mono">
+                <div className="flex justify-between font-mono text-slate-700 tabular-nums">
                   <span>{f.feature}</span>
-                  <span>{f.importance.toFixed(4)}</span>
+                  <span className="font-semibold text-slate-900">{f.importance.toFixed(4)}</span>
                 </div>
-                <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-blue-500 to-violet-500"
-                    style={{ width: `${Math.min(100, Math.max(4, (f.importance / Math.max(0.01, featImp[0]?.importance || 1)) * 100))}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600"
+                    style={{
+                      width: `${Math.min(100, Math.max(4, (f.importance / Math.max(0.01, featImp[0]?.importance || 1)) * 100))}%`,
+                    }}
                   />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </SurfaceCard>
 
-        <div className="surface-card p-6 space-y-3">
-          <div className="flex items-center gap-2 font-bold text-base text-amber-500">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+        <SurfaceCard className="space-y-3.5">
+          <div className="flex items-center gap-2 font-semibold text-base text-amber-800">
+            <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
             <span>Scientific Limitations &amp; Reproducibility</span>
           </div>
-          <ul className="space-y-2 text-xs text-muted leading-relaxed">
+          <ul className="space-y-2 text-xs text-slate-600 leading-relaxed">
             {limitations.map((lim, idx) => (
               <li key={idx}>• {lim}</li>
             ))}
           </ul>
-          <div className="surface-elevated p-3 text-[11px] font-mono">
+          <div className="surface-elevated p-3 text-[11px] font-mono text-slate-700">
             Reproduce via: data/fetch_and_clean.py → ml/train_influencer_intel.py → ml/train_auditor.py → ml/evaluate_encode_checks.py (seed=42)
           </div>
-        </div>
+        </SurfaceCard>
       </div>
     </div>
   );

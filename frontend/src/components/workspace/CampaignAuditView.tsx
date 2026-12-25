@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { RiskBadge } from "@/components/ui/RiskBadge";
+import { ErrorAlert, SectionHeader, SkeletonCard, SkeletonTable, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { api } from "@/lib/api";
 import { formatCountCompact } from "@/lib/formatters";
 import type { AuditorResponse } from "@/lib/types";
@@ -10,76 +11,100 @@ import type { AuditorResponse } from "@/lib/types";
 export function CampaignAuditView({ onInspectCreator }: { onInspectCreator: (id: string) => void }) {
   const [data, setData] = useState<AuditorResponse | null>(null);
   const [niche, setNiche] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
         const res = await api.runAuditor(niche || undefined, 40);
-        if (active) setData(res);
-      } finally {
-        if (active) setLoading(false);
+        if (!active) return;
+        setData(res);
+        setErrorMsg(null);
+      } catch (err) {
+        if (active) setErrorMsg(err instanceof Error ? err.message : "Failed to run Campaign Auditor screening.");
       }
     })();
     return () => {
       active = false;
     };
-  }, [niche]);
+  }, [niche, reloadNonce]);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Campaign Authenticity &amp; Suitability Audit</h1>
-          <p className="text-sm text-muted mt-0.5">
-            Isolation Forest multivariate anomaly screening and peer-normalized z-score diagnostics.
-          </p>
-        </div>
-        <div>
-          <label htmlFor="audit-niche-select" className="visually-hidden">
-            Filter audit by niche
-          </label>
-          <select
-            id="audit-niche-select"
-            value={niche}
-            onChange={(e) => setNiche(e.target.value)}
-            className="min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm"
-          >
-            <option value="">All Niches</option>
-            <option value="Skincare & Beauty">Skincare &amp; Beauty</option>
-            <option value="College & Youth Lifestyle">College &amp; Youth Lifestyle</option>
-            <option value="Tech & Gadgets">Tech &amp; Gadgets</option>
-            <option value="Fitness & Wellness">Fitness &amp; Wellness</option>
-            <option value="Education & Career">Education &amp; Career</option>
-          </select>
-        </div>
-      </div>
+      <SectionHeader
+        eyebrow="Authenticity & Suitability"
+        title="Campaign Authenticity & Suitability Audit"
+        description="Isolation Forest multivariate anomaly screening and peer-normalized z-score diagnostics."
+        action={
+          <div>
+            <label htmlFor="audit-niche-select" className="visually-hidden">
+              Filter audit by niche
+            </label>
+            <select
+              id="audit-niche-select"
+              value={niche}
+              onChange={(e) => setNiche(e.target.value)}
+              className="saas-input min-h-9 px-3 text-sm"
+            >
+              <option value="">All Niches</option>
+              <option value="Skincare & Beauty">Skincare &amp; Beauty</option>
+              <option value="College & Youth Lifestyle">College &amp; Youth Lifestyle</option>
+              <option value="Tech & Gadgets">Tech &amp; Gadgets</option>
+              <option value="Fitness & Wellness">Fitness &amp; Wellness</option>
+              <option value="Education & Career">Education &amp; Career</option>
+            </select>
+          </div>
+        }
+      />
 
-      {data && (
+      {errorMsg && (
+        <ErrorAlert
+          title="Campaign Auditor Error"
+          message={errorMsg}
+          onRetry={() => setReloadNonce((n) => n + 1)}
+        />
+      )}
+
+      {!data ? (
+        <div className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <SkeletonCard rows={1} />
+            <SkeletonCard rows={1} />
+            <SkeletonCard rows={1} />
+            <SkeletonCard rows={1} />
+          </div>
+          <SkeletonTable rows={6} />
+        </div>
+      ) : (
         <>
-          <div className="surface-card border-amber-500/35 bg-amber-500/5 p-4 flex items-start gap-3 text-xs">
-            <ShieldAlert className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="surface-card border-amber-200 bg-amber-50/40 p-4 flex items-start gap-3 text-xs">
+            <ShieldAlert className="h-4.5 w-4.5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <p className="font-bold text-amber-600 dark:text-amber-300">Methodological Safeguard: Risk Signal ≠ Proof of Fraud</p>
-              <p className="text-muted mt-0.5">{data.disclaimer}</p>
+              <p className="font-semibold text-amber-900">
+                Methodological Safeguard: Risk Signal ≠ Proof of Fraud
+              </p>
+              <p className="text-slate-700 mt-0.5 leading-relaxed">{data.disclaimer}</p>
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(data.summary_counts).map(([label, count]) => (
-              <div key={label} className="surface-card p-4 space-y-2">
+              <SurfaceCard key={label} padding="p-4" className="space-y-2">
                 <RiskBadge label={label} />
-                <p className="text-2xl font-extrabold font-mono">{count.toLocaleString("en-IN")}</p>
-                <p className="text-xs text-muted">Creators across dataset</p>
-              </div>
+                <p className="text-2xl font-semibold font-mono text-slate-900 tabular-nums">
+                  {count.toLocaleString("en-IN")}
+                </p>
+                <p className="text-xs text-slate-500">Creators across dataset</p>
+              </SurfaceCard>
             ))}
           </div>
 
           <div className="surface-card overflow-hidden">
             <div className="table-region" tabIndex={0} role="region" aria-label="Campaign auditor screening records">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[var(--bg-elevated)] text-muted">
+                <thead className="text-slate-600">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-semibold">Creator ID</th>
                     <th scope="col" className="px-4 py-3 font-semibold">Niche (Posts)</th>
@@ -90,37 +115,37 @@ export function CampaignAuditView({ onInspectCreator }: { onInspectCreator: (id:
                     <th scope="col" className="px-4 py-3 font-semibold">Evidence Summary</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={7} className="px-4 py-8 text-center text-muted">
-                        Running Isolation Forest screening...
+                <tbody className="divide-y divide-slate-200">
+                  {data.records.map((r) => (
+                    <tr key={r.creator_id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3 font-mono font-semibold">
+                        <button
+                          type="button"
+                          onClick={() => onInspectCreator(r.creator_id)}
+                          className="text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          {r.creator_id}
+                        </button>
                       </td>
+                      <td className="px-4 py-3 text-slate-800">
+                        {r.primary_niche} <span className="text-slate-500">({r.post_count})</span>
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums text-slate-900">
+                        {formatCountCompact(r.median_views)}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-semibold tabular-nums text-slate-900">
+                        {r.consistency_score}/100
+                      </td>
+                      <td className="px-4 py-3 font-mono tabular-nums text-slate-700">
+                        {r.eng_rate_peer_z >= 0 ? "+" : ""}
+                        {r.eng_rate_peer_z}σ · {r.max_to_median_ratio}x
+                      </td>
+                      <td className="px-4 py-3">
+                        <RiskBadge label={r.auditor_risk_label} />
+                      </td>
+                      <td className="px-4 py-3 max-w-md text-slate-600">{r.signals[0]}</td>
                     </tr>
-                  ) : (
-                    data.records.map((r) => (
-                      <tr key={r.creator_id} className="hover:bg-[var(--bg-elevated)]/40">
-                        <td className="px-4 py-3 font-mono font-bold">
-                          <button type="button" onClick={() => onInspectCreator(r.creator_id)} className="text-blue-500 hover:underline cursor-pointer">
-                            {r.creator_id}
-                          </button>
-                        </td>
-                        <td className="px-4 py-3">
-                          {r.primary_niche} <span className="text-muted">({r.post_count})</span>
-                        </td>
-                        <td className="px-4 py-3 font-mono">{formatCountCompact(r.median_views)}</td>
-                        <td className="px-4 py-3 font-mono font-bold">{r.consistency_score}/100</td>
-                        <td className="px-4 py-3 font-mono">
-                          {r.eng_rate_peer_z >= 0 ? "+" : ""}
-                          {r.eng_rate_peer_z}σ · {r.max_to_median_ratio}x
-                        </td>
-                        <td className="px-4 py-3">
-                          <RiskBadge label={r.auditor_risk_label} />
-                        </td>
-                        <td className="px-4 py-3 max-w-md text-muted">{r.signals[0]}</td>
-                      </tr>
-                    ))
-                  )}
+                  ))}
                 </tbody>
               </table>
             </div>

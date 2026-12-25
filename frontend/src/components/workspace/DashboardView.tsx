@@ -1,7 +1,19 @@
 "use client";
 
-import { ArrowRight, BrainCircuit, CheckCircle2, PieChart, ShieldCheck, Sparkles, TrendingUp, Users } from "lucide-react";
-import { formatCountCompact, formatINR } from "@/lib/formatters";
+import {
+  ArrowRight,
+  BrainCircuit,
+  CheckCircle2,
+  PieChart as PieChartIcon,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Users,
+} from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CHART_COLORS, LIGHT_AXIS_TICK, LIGHT_TOOLTIP_STYLE } from "@/components/ui/ChartTheme";
+import { Badge, Button, EmptyState, KpiCard, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
+import { formatCountCompact, formatINR, formatINRCompact } from "@/lib/formatters";
 import type { CampaignHistorySummary, CampaignPlan } from "@/lib/types";
 import type { WorkspaceTabId } from "./SidebarNav";
 
@@ -19,176 +31,222 @@ interface DashboardViewProps {
 }
 
 export function DashboardView({ activePlan, healthInfo, history, onNavigate, onQuickGenerateSample }: DashboardViewProps) {
+  const portfolioChartData =
+    activePlan?.selected_creators.map((c) => ({
+      id: c.creator_id,
+      allocated: c.allocated_inr,
+      engagements: c.predicted_engagements_median,
+    })) || [];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Executive Intelligence Dashboard</h1>
-          <p className="text-sm text-muted mt-0.5">
-            Live multi-agent campaign status, ML catalog coverage, and active budget utilization.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={onQuickGenerateSample}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:opacity-95 cursor-pointer"
-          >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            <span>Run Sunscreen ₹10L Demo Plan</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate("workspace")}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold hover:border-blue-500/60 cursor-pointer"
-          >
-            <span>Open Command Center</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <SectionHeader
+        eyebrow="Executive Overview"
+        title="Executive Intelligence Dashboard"
+        description="Live multi-agent campaign status, chronological ML catalog coverage, and constrained INR budget utilization."
+        action={
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="primary" size="md" onClick={onQuickGenerateSample}>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span>Run Sunscreen ₹10L Demo Plan</span>
+            </Button>
+            <Button variant="secondary" size="md" onClick={() => onNavigate("workspace")}>
+              <span>Open Command Center</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        }
+      />
 
       {/* Top KPI Grid */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="surface-card p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Indexed Historical Posts</span>
-            <Users className="h-4 w-4 text-blue-500" aria-hidden="true" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono">
-            {healthInfo ? healthInfo.total_dedup_posts.toLocaleString("en-IN") : "27,823"}
-          </p>
-          <p className="text-xs text-muted">
-            Across {healthInfo ? healthInfo.total_creators_loaded.toLocaleString("en-IN") : "5,073"} anonymized creators
-          </p>
-        </div>
+        <KpiCard
+          label="Indexed Historical Posts"
+          value={healthInfo ? healthInfo.total_dedup_posts.toLocaleString("en-IN") : "27,823"}
+          sublabel={`Across ${healthInfo ? healthInfo.total_creators_loaded.toLocaleString("en-IN") : "5,073"} anonymized creators`}
+          icon={<Users className="h-4 w-4" />}
+          tone="indigo"
+        />
 
-        <div className="surface-card p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Active ML Predictor</span>
-            <BrainCircuit className="h-4 w-4 text-violet-500" aria-hidden="true" />
-          </div>
-          <p className="text-xl font-extrabold">{healthInfo ? healthInfo.primary_ml_model : "Loading..."}</p>
-          <p className="text-xs text-muted">Chronological split + 80%/90% CQR intervals</p>
-        </div>
+        <KpiCard
+          label="Active ML Predictor"
+          value={<span className="text-lg">{healthInfo ? healthInfo.primary_ml_model : "Loading..."}</span>}
+          sublabel="Chronological split + 80%/90% CQR intervals"
+          icon={<BrainCircuit className="h-4 w-4" />}
+          tone="violet"
+        />
 
-        <div className="surface-card p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Active Campaign Budget</span>
-            <PieChart className="h-4 w-4 text-emerald-500" aria-hidden="true" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono">
-            {activePlan ? formatINR(activePlan.total_allocated_inr) : "No active plan"}
-          </p>
-          <p className="text-xs text-muted">
-            {activePlan
+        <KpiCard
+          label="Active Campaign Allocation"
+          value={activePlan ? formatINR(activePlan.total_allocated_inr) : "No active plan"}
+          sublabel={
+            activePlan
               ? `${activePlan.budget_utilization_pct}% of ${formatINR(activePlan.total_budget_inr)} utilized (${activePlan.selected_creators.length} creators)`
-              : "Launch a brief in Campaign Workspace"}
-          </p>
-        </div>
+              : "Launch a brief in Campaign Workspace"
+          }
+          icon={<PieChartIcon className="h-4 w-4" />}
+          tone="emerald"
+        />
 
-        <div className="surface-card p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-muted">
-            <span>Expected Authentic Lift</span>
-            <TrendingUp className="h-4 w-4 text-blue-500" aria-hidden="true" />
-          </div>
-          <p className="text-2xl font-extrabold font-mono text-emerald-500">
-            {activePlan ? `+${activePlan.authentic_engagement_lift_vs_most_followed_pct}%` : "—"}
-          </p>
-          <p className="text-xs text-muted">
-            {activePlan
+        <KpiCard
+          label="Expected Authentic Lift"
+          value={
+            <span className={activePlan ? "text-emerald-600" : "text-slate-400"}>
+              {activePlan ? `+${activePlan.authentic_engagement_lift_vs_most_followed_pct}%` : "—"}
+            </span>
+          }
+          sublabel={
+            activePlan
               ? `${formatCountCompact(activePlan.expected_engagements_median)} est. engagements vs Most-Followed`
-              : "Compare vs Most-Followed after plan run"}
-          </p>
-        </div>
+              : "Compare vs Most-Followed after plan run"
+          }
+          icon={<TrendingUp className="h-4 w-4" />}
+          tone="indigo"
+        />
       </div>
 
-      {/* Active Plan Snapshot or Quick Start */}
+      {/* Active Plan Snapshot & Analytics Chart or Clean Empty State */}
       {activePlan ? (
-        <div className="surface-card p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold">{activePlan.constraints.campaign_title}</h2>
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-300">
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{activePlan.status.toUpperCase()} v{activePlan.revision_number}</span>
-                </span>
-              </div>
-              <p className="text-sm text-muted mt-1">{activePlan.executive_summary}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate("recommendations")}
-                className="min-h-10 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer"
-              >
-                Inspect Creators ({activePlan.selected_creators.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate("optimizer")}
-                className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:border-violet-500/60 cursor-pointer"
-              >
-                Adjust Budget (₹10L → ₹6L)
-              </button>
-            </div>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-3">
-            {activePlan.agent_traces.map((trace) => (
-              <div key={trace.agent_name} className="surface-elevated p-4 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">{trace.agent_name}</span>
-                  <span className="text-[11px] font-mono text-muted">{trace.duration_ms}ms</span>
+        <div className="space-y-5">
+          <SurfaceCard className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div className="space-y-1.5 max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-lg font-semibold text-slate-900">{activePlan.constraints.campaign_title}</h2>
+                  <Badge tone="emerald">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {activePlan.status.toUpperCase()} · v{activePlan.revision_number}
+                    </span>
+                  </Badge>
                 </div>
-                <p className="text-xs text-muted">{trace.summary}</p>
+                <p className="text-sm text-slate-600 leading-relaxed">{activePlan.executive_summary}</p>
               </div>
-            ))}
-          </div>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="primary" size="sm" onClick={() => onNavigate("recommendations")}>
+                  Inspect Creators ({activePlan.selected_creators.length})
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onNavigate("optimizer")}>
+                  Adjust Budget (₹10L → ₹6L)
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12 items-start">
+              {/* Real Portfolio Allocation Visual */}
+              <div className="lg:col-span-7 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Active Allocation by Selected Creator (INR)
+                  </h3>
+                  <span className="text-xs text-slate-500 font-mono tabular-nums">
+                    {activePlan.selected_creators.length} selected
+                  </span>
+                </div>
+                <div className="h-56 w-full rounded-xl border border-slate-200/80 bg-slate-50/50 p-3">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={portfolioChartData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                      <XAxis dataKey="id" tick={LIGHT_AXIS_TICK} axisLine={{ stroke: CHART_COLORS.grid }} tickLine={false} />
+                      <YAxis
+                        tickFormatter={(v) => formatINRCompact(Number(v))}
+                        tick={LIGHT_AXIS_TICK}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={LIGHT_TOOLTIP_STYLE}
+                        formatter={(value, name) =>
+                          name === "allocated"
+                            ? [formatINR(Number(value ?? 0)), "Allocated INR"]
+                            : [formatCountCompact(Number(value ?? 0)), "Median Engagements"]
+                        }
+                      />
+                      <Bar dataKey="allocated" name="allocated" fill={CHART_COLORS.indigo} radius={[6, 6, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Three Specialist Agent Execution Traces */}
+              <div className="lg:col-span-5 space-y-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Multi-Agent Execution Traces
+                </h3>
+                <div className="space-y-2.5">
+                  {activePlan.agent_traces.map((trace) => (
+                    <div key={trace.agent_name} className="surface-elevated p-3.5 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-900">{trace.agent_name}</span>
+                        <span className="rounded bg-white px-1.5 py-0.5 border border-slate-200 text-[11px] font-mono text-slate-500 tabular-nums">
+                          {trace.duration_ms}ms
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600 leading-relaxed">{trace.summary}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </SurfaceCard>
         </div>
       ) : (
-        <div className="surface-card p-8 text-center space-y-4">
-          <ShieldCheck className="mx-auto h-10 w-10 text-blue-500" aria-hidden="true" />
-          <h2 className="text-lg font-bold">Ready to Plan Your Next Creator Campaign</h2>
-          <p className="mx-auto max-w-xl text-sm text-muted">
-            Enter a natural-language objective in the AI Campaign Command Center or click &ldquo;Run Sunscreen ₹10L Demo Plan&rdquo;
-            to orchestrate all three specialist agents and the MILP budget optimizer.
-          </p>
-        </div>
+        <EmptyState
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+          title="Ready to Plan Your Next Creator Campaign"
+          description="Enter a natural-language objective in the AI Campaign Command Center or run the preset Sunscreen ₹10L campaign to orchestrate all three specialist agents and the MILP budget optimizer."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Button variant="primary" onClick={onQuickGenerateSample}>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Run Sunscreen ₹10L Demo Plan</span>
+              </Button>
+              <Button variant="secondary" onClick={() => onNavigate("workspace")}>
+                <span>Write Custom Brief</span>
+              </Button>
+            </div>
+          }
+        />
       )}
 
       {/* Recent Saved History */}
-      <div className="surface-card p-6 space-y-4">
+      <SurfaceCard className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold">Saved Campaigns ({history.length})</h2>
-          <button
-            type="button"
-            onClick={() => onNavigate("history")}
-            className="text-xs font-semibold text-blue-500 hover:underline cursor-pointer"
-          >
-            View All History →
-          </button>
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">Saved Campaigns ({history.length})</h2>
+            <p className="text-xs text-slate-500">Persisted campaign versions and allocation snapshots</p>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => onNavigate("history")}>
+            <span>View All History</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
         </div>
         {history.length === 0 ? (
-          <p className="text-sm text-muted">No saved campaigns yet. Generate a plan to persist it automatically.</p>
+          <p className="text-sm text-slate-500 py-2">
+            No saved campaigns yet. Generate a plan to persist it automatically.
+          </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-3">
             {history.slice(0, 3).map((item) => (
-              <div key={item.id} className="surface-elevated p-4 space-y-1">
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigate("history")}
+                className="text-left rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-1.5 hover:border-indigo-300 hover:bg-white transition-colors cursor-pointer"
+              >
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-muted">{item.id}</span>
-                  <span className="font-semibold uppercase text-blue-500">{item.status}</span>
+                  <span className="font-mono text-slate-500">{item.id}</span>
+                  <Badge tone={item.status === "approved" ? "emerald" : "indigo"}>{item.status.toUpperCase()}</Badge>
                 </div>
-                <p className="font-bold text-sm truncate">{item.title}</p>
-                <p className="text-xs text-muted">
+                <p className="font-semibold text-sm text-slate-900 truncate">{item.title}</p>
+                <p className="text-xs text-slate-600 tabular-nums">
                   {formatINR(item.allocated_inr)} / {formatINR(item.budget_inr)} · {item.selected_creator_count} creators
                 </p>
-              </div>
+              </button>
             ))}
           </div>
         )}
-      </div>
+      </SurfaceCard>
     </div>
   );
 }

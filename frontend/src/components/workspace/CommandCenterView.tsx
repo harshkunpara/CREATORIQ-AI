@@ -13,6 +13,8 @@ import {
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
+import { ModalDialog } from "@/components/ui/ModalDialog";
+import { Badge, Button, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { formatCountCompact, formatINR } from "@/lib/formatters";
 import type {
   CampaignNLReviseResponse,
@@ -22,7 +24,6 @@ import type {
   PlanDiffSummary,
 } from "@/lib/types";
 import type { WorkspaceTabId } from "./SidebarNav";
-import { ModalDialog } from "@/components/ui/ModalDialog";
 
 const PRESET_BRIEFS = [
   {
@@ -200,17 +201,16 @@ export function CommandCenterView({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">AI Campaign Command Center</h1>
-        <p className="text-sm text-muted mt-0.5">
-          Describe your campaign objective, then refine, question, and optimize your strategy in natural language.
-        </p>
-      </div>
+      <SectionHeader
+        eyebrow="Primary Workspace"
+        title="AI Campaign Command Center"
+        description="Describe your campaign objective, then refine, question, and optimize your creator portfolio in natural language."
+      />
 
       {/* Initial Natural Language Campaign Brief */}
       <form onSubmit={handleSubmitBrief} className="surface-card p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label htmlFor="campaign-prompt" className="text-sm font-bold">
+          <label htmlFor="campaign-prompt" className="text-sm font-semibold text-slate-900">
             1. New Campaign Objective &amp; Constraints
           </label>
           <div className="flex flex-wrap gap-1.5">
@@ -222,7 +222,7 @@ export function CommandCenterView({
                   onChangePrompt(p.prompt);
                   setConstraintsPreview(null);
                 }}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-xs font-medium hover:border-blue-500/60 cursor-pointer"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700 transition-colors cursor-pointer"
               >
                 {p.label}
               </button>
@@ -239,19 +239,19 @@ export function CommandCenterView({
           value={promptText}
           onChange={(e) => onChangePrompt(e.target.value)}
           placeholder="Example: We are launching a sunscreen brand for college students aged 18-25 with a ₹10,00,000 budget..."
-          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 text-sm leading-relaxed"
+          className="saas-input w-full p-3.5 text-sm leading-relaxed"
         />
 
         <div className="grid gap-4 sm:grid-cols-3 pt-1">
           <div>
-            <label htmlFor="max-share-select" className="block text-xs font-semibold text-muted mb-1">
+            <label htmlFor="max-share-select" className="block text-xs font-medium text-slate-600 mb-1.5">
               Anti-Concentration Cap
             </label>
             <select
               id="max-share-select"
               value={maxSharePct}
               onChange={(e) => setMaxSharePct(Number(e.target.value))}
-              className="w-full min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm"
+              className="saas-input w-full min-h-10 px-3 text-sm"
             >
               <option value={25}>Max 25% per creator</option>
               <option value={35}>Max 35% per creator (Recommended)</option>
@@ -261,14 +261,14 @@ export function CommandCenterView({
           </div>
 
           <div>
-            <label htmlFor="risk-tol-select" className="block text-xs font-semibold text-muted mb-1">
+            <label htmlFor="risk-tol-select" className="block text-xs font-medium text-slate-600 mb-1.5">
               Campaign Auditor Risk Policy
             </label>
             <select
               id="risk-tol-select"
               value={riskTolerance}
               onChange={(e) => setRiskTolerance(e.target.value as "strict" | "moderate" | "permissive")}
-              className="w-full min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm"
+              className="saas-input w-full min-h-10 px-3 text-sm"
             >
               <option value="strict">Strict (Exclude Elevated &amp; Insufficient)</option>
               <option value="moderate">Moderate (Exclude High Risk Signals)</option>
@@ -277,11 +277,7 @@ export function CommandCenterView({
           </div>
 
           <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={Boolean(busyStage)}
-              className="w-full min-h-10 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-5 py-2 text-sm font-bold text-white shadow-md hover:opacity-95 disabled:opacity-60 cursor-pointer"
-            >
+            <Button type="submit" variant="primary" size="md" disabled={Boolean(busyStage)} className="w-full min-h-10">
               {busyStage ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -293,82 +289,94 @@ export function CommandCenterView({
                   <span>Analyze &amp; Generate Plan</span>
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </div>
 
         {busyStage && (
-          <div role="status" className="flex items-center gap-2 rounded-xl border border-blue-500/35 bg-blue-500/10 px-4 py-2.5 text-xs font-semibold text-blue-600 dark:text-blue-300">
-            <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-medium text-indigo-800"
+          >
+            <Loader2 className="h-4 w-4 animate-spin shrink-0 text-indigo-600" aria-hidden="true" />
             <span>{busyStage}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <div
+            role="alert"
+            className="flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
       </form>
 
       {/* Targeted Clarification Panel (Initial Brief) */}
-      {constraintsPreview?.clarification_needed && !busyStage && (!activePlan || activePlan.constraints.campaign_title !== constraintsPreview.campaign_title) && (
-        <div className="surface-card border-amber-500/40 p-5 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-amber-600 dark:text-amber-300">
-            <AlertCircle className="h-4 w-4" aria-hidden="true" />
-            <span>Quick Clarification Needed (Materially Affects Creator Selection)</span>
-          </div>
-          <ul className="text-sm text-muted space-y-1">
-            {constraintsPreview.clarification_questions.map((q) => (
-              <li key={q}>• {q}</li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-end gap-3 pt-1">
-            <div>
-              <label htmlFor="clarify-budget-input" className="block text-xs font-semibold text-muted mb-1">
-                Confirm Budget (INR ₹)
-              </label>
-              <input
-                id="clarify-budget-input"
-                type="number"
-                min={25000}
-                step={25000}
-                value={clarifyBudget}
-                onChange={(e) => setClarifyBudget(e.target.value)}
-                className="min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm font-mono"
-              />
+      {constraintsPreview?.clarification_needed &&
+        !busyStage &&
+        (!activePlan || activePlan.constraints.campaign_title !== constraintsPreview.campaign_title) && (
+          <div className="surface-card border-amber-200 bg-amber-50/40 p-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-amber-800">
+              <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <span>Quick Clarification Needed (Materially Affects Creator Selection)</span>
             </div>
-            <button
-              type="button"
-              onClick={handleConfirmClarification}
-              className="min-h-10 rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 cursor-pointer"
-            >
-              Confirm &amp; Run 3 AI Agents
-            </button>
+            <ul className="text-sm text-slate-700 space-y-1">
+              {constraintsPreview.clarification_questions.map((q) => (
+                <li key={q}>• {q}</li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap items-end gap-3 pt-1">
+              <div>
+                <label htmlFor="clarify-budget-input" className="block text-xs font-medium text-slate-600 mb-1">
+                  Confirm Budget (INR ₹)
+                </label>
+                <input
+                  id="clarify-budget-input"
+                  type="number"
+                  min={25000}
+                  step={25000}
+                  value={clarifyBudget}
+                  onChange={(e) => setClarifyBudget(e.target.value)}
+                  className="saas-input min-h-10 px-3 text-sm font-mono tabular-nums"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleConfirmClarification}
+                className="min-h-10 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 cursor-pointer transition-colors"
+              >
+                Confirm &amp; Run 3 AI Agents
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* Active Plan Section */}
       {activePlan && (
         <div className="space-y-6">
           {/* Natural Language Revision Copilot */}
-          <form onSubmit={handleSubmitRevision} className="surface-card border-violet-500/35 p-6 space-y-4">
+          <form onSubmit={handleSubmitRevision} className="surface-card border-indigo-200/80 ring-1 ring-indigo-50 p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageSquareText className="h-5 w-5 text-violet-500" aria-hidden="true" />
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-100 bg-indigo-50 text-indigo-600">
+                  <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+                </span>
                 <div>
-                  <h2 className="text-base font-bold">2. Natural Language Campaign Revision Copilot</h2>
-                  <p className="text-xs text-muted">
+                  <h2 className="text-base font-semibold text-slate-900">
+                    2. Natural Language Campaign Revision Copilot
+                  </h2>
+                  <p className="text-xs text-slate-500">
                     Adjust budget, exclude/replace creators, emphasize niches, shift objective, or ask for grounded explanations.
                   </p>
                 </div>
               </div>
               {activePlan.applied_excluded_creator_ids && activePlan.applied_excluded_creator_ids.length > 0 && (
-                <span className="rounded-full border border-rose-500/35 bg-rose-500/10 px-3 py-1 text-[11px] font-mono text-rose-500">
-                  Excluded across revisions: {activePlan.applied_excluded_creator_ids.join(", ")}
-                </span>
+                <Badge tone="rose">
+                  Excluded: {activePlan.applied_excluded_creator_ids.join(", ")}
+                </Badge>
               )}
             </div>
 
@@ -378,7 +386,7 @@ export function CommandCenterView({
                   key={q}
                   type="button"
                   onClick={() => setRevInstruction(q)}
-                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium hover:border-violet-500/60 cursor-pointer"
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 hover:text-indigo-700 transition-colors cursor-pointer"
                 >
                   {q}
                 </button>
@@ -395,21 +403,24 @@ export function CommandCenterView({
                 value={revInstruction}
                 onChange={(e) => setRevInstruction(e.target.value)}
                 placeholder="e.g., Reduce budget to ₹6,00,000 · Replace CR-IN-0001 · Allocate more budget to skincare creators · Explain why CR-IN-0001 was selected"
-                className="flex-1 min-h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-sm"
+                className="saas-input flex-1 min-h-10 px-3.5 text-sm"
               />
-              <button
-                type="submit"
-                disabled={revBusy}
-                className="min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-sm font-bold text-white hover:bg-violet-500 disabled:opacity-60 cursor-pointer"
-              >
-                {revBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+              <Button type="submit" variant="primary" size="md" disabled={revBusy} className="min-h-10">
+                {revBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
                 <span>{revBusy ? "Re-optimizing..." : "Apply Instruction"}</span>
-              </button>
+              </Button>
             </div>
 
             {revError && (
-              <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-500">
-                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
                 <span>{revError}</span>
               </div>
             )}
@@ -417,15 +428,17 @@ export function CommandCenterView({
             {lastNLResp && (
               <div className="surface-elevated p-4 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-violet-600 dark:text-violet-300">
+                  <span className="font-semibold text-indigo-700">
                     Copilot Interpretation ({lastNLResp.action_type}): {lastNLResp.interpretation_summary}
                   </span>
-                  <span className="font-mono text-[11px] text-muted">{lastNLResp.llm_mode}</span>
+                  <span className="rounded bg-white px-2 py-0.5 border border-slate-200 font-mono text-[11px] text-slate-500">
+                    {lastNLResp.llm_mode}
+                  </span>
                 </div>
 
                 {lastNLResp.clarification_needed && lastNLResp.clarification_questions.length > 0 && (
-                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-amber-700 dark:text-amber-300 space-y-1">
-                    <p className="font-bold">Clarification Required Before Re-Solving:</p>
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 space-y-1">
+                    <p className="font-semibold">Clarification Required Before Re-Solving:</p>
                     {lastNLResp.clarification_questions.map((cq, idx) => (
                       <p key={idx}>• {cq}</p>
                     ))}
@@ -433,47 +446,48 @@ export function CommandCenterView({
                 )}
 
                 {lastNLResp.answer_text && !lastNLResp.clarification_needed && (
-                  <p className="leading-relaxed text-[var(--text-primary)]">{lastNLResp.answer_text}</p>
+                  <p className="leading-relaxed text-slate-700">{lastNLResp.answer_text}</p>
                 )}
               </div>
             )}
 
             {/* Live Previous vs Updated Plan Diff Card */}
             {lastDiff && (
-              <div className="rounded-xl border border-blue-500/35 bg-blue-500/8 p-4 space-y-2 text-xs">
-                <div className="flex items-center gap-2 font-bold text-blue-600 dark:text-blue-300">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-indigo-700">
                   <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
                   <span>Plan Revision Diff (Saved as v{activePlan.revision_number})</span>
                 </div>
                 <div className="grid gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
-                    <span className="text-muted block">Budget Change</span>
-                    <span className="font-mono font-bold">
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                    <span className="text-slate-500 block">Budget Change</span>
+                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
                       {formatINR(lastDiff.previous_budget_inr)} → {formatINR(lastDiff.new_budget_inr)}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
-                    <span className="text-muted block">Predicted Views Shift</span>
-                    <span className="font-mono font-bold">
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                    <span className="text-slate-500 block">Predicted Views Shift</span>
+                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
                       {lastDiff.views_delta_median >= 0 ? "+" : ""}
                       {formatCountCompact(lastDiff.views_delta_median)}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
-                    <span className="text-muted block">Engagements Shift</span>
-                    <span className="font-mono font-bold">
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                    <span className="text-slate-500 block">Engagements Shift</span>
+                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
                       {lastDiff.engagements_delta_median >= 0 ? "+" : ""}
                       {formatCountCompact(lastDiff.engagements_delta_median)}
                     </span>
                   </div>
-                  <div className="rounded-lg bg-[var(--bg-canvas)] p-2.5">
-                    <span className="text-muted block">Roster Turnover</span>
-                    <span className="font-mono font-bold">
-                      +{lastDiff.added_creators.length} added / -{lastDiff.removed_creators.length} removed / {lastDiff.retained_creators.length} kept
+                  <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                    <span className="text-slate-500 block">Roster Turnover</span>
+                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
+                      +{lastDiff.added_creators.length} added / -{lastDiff.removed_creators.length} removed /{" "}
+                      {lastDiff.retained_creators.length} kept
                     </span>
                   </div>
                 </div>
-                <ul className="text-[11px] text-muted space-y-0.5">
+                <ul className="text-[11px] text-slate-600 space-y-0.5">
                   {lastDiff.tradeoff_notes.map((n, i) => (
                     <li key={i}>• {n}</li>
                   ))}
@@ -483,54 +497,38 @@ export function CommandCenterView({
           </form>
 
           {/* Unified Professional Decision Summary */}
-          <div className="surface-card p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
+          <SurfaceCard className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+              <div className="space-y-1.5 max-w-3xl">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-blue-600/15 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-600 dark:text-blue-300">
-                    Unified Decision Summary
-                  </span>
-                  <h2 className="text-xl font-bold">{activePlan.constraints.campaign_title}</h2>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase ${
-                      activePlan.status === "approved"
-                        ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
-                        : "border-blue-500/40 bg-blue-500/12 text-blue-600 dark:text-blue-300"
-                    }`}
-                  >
-                    {activePlan.status} · v{activePlan.revision_number}
-                  </span>
-                  <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-mono text-muted">
+                  <Badge tone="indigo">Unified Decision Summary</Badge>
+                  <h2 className="text-lg font-semibold text-slate-900">{activePlan.constraints.campaign_title}</h2>
+                  <Badge tone={activePlan.status === "approved" ? "emerald" : "indigo"}>
+                    {activePlan.status.toUpperCase()} · v{activePlan.revision_number}
+                  </Badge>
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-600">
                     NLU: {activePlan.constraints.llm_mode}
                   </span>
                 </div>
-                <p className="text-sm font-medium mt-1">
+                <p className="text-sm text-slate-600 leading-relaxed pt-0.5">
                   {summary?.recommended_decision_headline || activePlan.executive_summary}
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => onNavigate("history")}
-                  className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:border-blue-500/60 cursor-pointer"
-                >
+                <Button variant="secondary" size="sm" onClick={() => onNavigate("history")}>
                   Revision History ({activePlan.revision_number})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("optimizer")}
-                  className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-xs font-semibold hover:border-blue-500/60 cursor-pointer"
-                >
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => onNavigate("optimizer")}>
                   Optimizer Controls
-                </button>
+                </Button>
                 <button
                   type="button"
                   onClick={() => setApproveOpen(true)}
                   disabled={activePlan.status === "approved"}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 disabled:opacity-55 cursor-pointer"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-55 cursor-pointer transition-colors"
                 >
-                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{activePlan.status === "approved" ? "Plan Approved" : "Approve Campaign Plan"}</span>
                 </button>
               </div>
@@ -538,54 +536,64 @@ export function CommandCenterView({
 
             {/* Portfolio Outcome KPIs */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 text-xs">
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Total Budget Allocated</span>
-                <span className="font-bold font-mono mt-0.5 block">
+              <div className="surface-elevated p-3.5">
+                <span className="text-slate-500 block">Total Budget Allocated</span>
+                <span className="font-semibold font-mono text-slate-900 mt-1 block tabular-nums">
                   {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
                 </span>
-                <span className="text-[11px] text-muted">{activePlan.budget_utilization_pct}% across {activePlan.selected_creators.length} creators</span>
+                <span className="text-[11px] text-slate-500">
+                  {activePlan.budget_utilization_pct}% across {activePlan.selected_creators.length} creators
+                </span>
               </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Expected Views (Median)</span>
-                <span className="font-bold font-mono mt-0.5 block">{formatCountCompact(activePlan.expected_views_median)}</span>
-                <span className="text-[11px] text-muted">Objective: {activePlan.constraints.objective_type}</span>
+              <div className="surface-elevated p-3.5">
+                <span className="text-slate-500 block">Expected Views (Median)</span>
+                <span className="font-semibold font-mono text-slate-900 mt-1 block tabular-nums">
+                  {formatCountCompact(activePlan.expected_views_median)}
+                </span>
+                <span className="text-[11px] text-slate-500">Objective: {activePlan.constraints.objective_type}</span>
               </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Expected Engagements</span>
-                <span className="font-bold font-mono mt-0.5 block">{formatCountCompact(activePlan.expected_engagements_median)}</span>
-                <span className="text-[11px] text-emerald-500 font-semibold">
+              <div className="surface-elevated p-3.5">
+                <span className="text-slate-500 block">Expected Engagements</span>
+                <span className="font-semibold font-mono text-slate-900 mt-1 block tabular-nums">
+                  {formatCountCompact(activePlan.expected_engagements_median)}
+                </span>
+                <span className="text-[11px] text-emerald-600 font-semibold tabular-nums">
                   +{activePlan.authentic_engagement_lift_vs_most_followed_pct}% vs Most-Followed
                 </span>
               </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">80% CQR Uncertainty Band</span>
-                <span className="font-bold font-mono mt-0.5 block">
+              <div className="surface-elevated p-3.5">
+                <span className="text-slate-500 block">80% CQR Uncertainty Band</span>
+                <span className="font-semibold font-mono text-slate-900 mt-1 block tabular-nums">
                   {formatCountCompact(activePlan.expected_views_low80)} – {formatCountCompact(activePlan.expected_views_high80)}
                 </span>
-                <span className="text-[11px] text-muted">Avg consistency: {activePlan.avg_authentic_consistency_score}/100</span>
+                <span className="text-[11px] text-slate-500 tabular-nums">
+                  Avg consistency: {activePlan.avg_authentic_consistency_score}/100
+                </span>
               </div>
-              <div className="surface-elevated p-3">
-                <span className="text-muted block">Aligned Niches &amp; Audience</span>
-                <span className="font-bold mt-0.5 block">{activePlan.constraints.relevant_niches.slice(0, 2).join(", ")}</span>
-                <span className="text-[11px] text-muted">{activePlan.constraints.target_audience}</span>
+              <div className="surface-elevated p-3.5">
+                <span className="text-slate-500 block">Aligned Niches &amp; Audience</span>
+                <span className="font-semibold text-slate-900 mt-1 block">
+                  {activePlan.constraints.relevant_niches.slice(0, 2).join(", ")}
+                </span>
+                <span className="text-[11px] text-slate-500">{activePlan.constraints.target_audience}</span>
               </div>
             </div>
 
             {/* Synthesized Three-Agent Verdicts */}
             {summary && (
               <div className="grid gap-3 md:grid-cols-3 text-xs">
-                <div className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-4 space-y-1">
-                  <p className="font-bold text-blue-600 dark:text-blue-300">Trend Scout — Niche Opportunity</p>
-                  <p className="text-muted leading-relaxed">{summary.trend_scout_verdict}</p>
+                <div className="rounded-xl border border-slate-200 border-t-2 border-t-indigo-600 bg-white p-4 space-y-1.5">
+                  <p className="font-semibold text-indigo-700">Trend Scout — Niche Opportunity</p>
+                  <p className="text-slate-600 leading-relaxed">{summary.trend_scout_verdict}</p>
                 </div>
-                <div className="rounded-xl border border-violet-500/25 bg-violet-500/5 p-4 space-y-1">
-                  <p className="font-bold text-violet-600 dark:text-violet-300">Influencer Intel — ML &amp; CQR Forecast</p>
-                  <p className="text-muted leading-relaxed">{summary.influencer_intel_verdict}</p>
-                  <p className="text-[11px] text-muted">{summary.uncertainty_statement}</p>
+                <div className="rounded-xl border border-slate-200 border-t-2 border-t-violet-600 bg-white p-4 space-y-1.5">
+                  <p className="font-semibold text-violet-700">Influencer Intel — ML &amp; CQR Forecast</p>
+                  <p className="text-slate-600 leading-relaxed">{summary.influencer_intel_verdict}</p>
+                  <p className="text-[11px] text-slate-500">{summary.uncertainty_statement}</p>
                 </div>
-                <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-1">
-                  <p className="font-bold text-emerald-600 dark:text-emerald-300">Campaign Auditor — Suitability Gate</p>
-                  <p className="text-muted leading-relaxed">{summary.campaign_auditor_verdict}</p>
+                <div className="rounded-xl border border-slate-200 border-t-2 border-t-emerald-600 bg-white p-4 space-y-1.5">
+                  <p className="font-semibold text-emerald-700">Campaign Auditor — Suitability Gate</p>
+                  <p className="text-slate-600 leading-relaxed">{summary.campaign_auditor_verdict}</p>
                 </div>
               </div>
             )}
@@ -594,16 +602,16 @@ export function CommandCenterView({
             {summary && (
               <div className="grid gap-4 md:grid-cols-2 text-xs">
                 <div className="surface-elevated p-4 space-y-1.5">
-                  <p className="font-bold">Important Portfolio Trade-Offs</p>
-                  <ul className="space-y-1 text-muted">
+                  <p className="font-semibold text-slate-900">Important Portfolio Trade-Offs</p>
+                  <ul className="space-y-1 text-slate-600 leading-relaxed">
                     {summary.key_tradeoffs.map((t, i) => (
                       <li key={i}>• {t}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="surface-elevated p-4 space-y-1.5">
-                  <p className="font-bold text-amber-600 dark:text-amber-300">Forecast Risks &amp; Data Limitations</p>
-                  <ul className="space-y-1 text-muted">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-1.5">
+                  <p className="font-semibold text-amber-800">Forecast Risks &amp; Data Limitations</p>
+                  <ul className="space-y-1 text-slate-700 leading-relaxed">
                     {summary.risks_and_limitations.map((r, i) => (
                       <li key={i}>• {r}</li>
                     ))}
@@ -611,68 +619,72 @@ export function CommandCenterView({
                 </div>
               </div>
             )}
-          </div>
+          </SurfaceCard>
 
           {/* Agent Telemetry Trace Cards */}
           <div className="grid gap-4 lg:grid-cols-3">
             {activePlan.agent_traces.map((trace) => (
-              <div key={trace.agent_name} className="surface-card p-5 space-y-3">
+              <SurfaceCard key={trace.agent_name} className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Bot className="h-4 w-4 text-blue-500" aria-hidden="true" />
-                    <h3 className="text-sm font-bold">{trace.agent_name}</h3>
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                      <Bot className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <h3 className="text-sm font-semibold text-slate-900">{trace.agent_name}</h3>
                   </div>
-                  <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px] font-mono text-muted">
+                  <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-500 tabular-nums">
                     {trace.duration_ms}ms
                   </span>
                 </div>
-                <p className="text-xs font-medium">{trace.summary}</p>
-                <ul className="space-y-1 text-xs text-muted">
+                <p className="text-xs font-medium text-slate-700">{trace.summary}</p>
+                <ul className="space-y-1 text-xs text-slate-600">
                   {trace.key_signals.map((sig, i) => (
                     <li key={i}>• {sig}</li>
                   ))}
                 </ul>
-              </div>
+              </SurfaceCard>
             ))}
           </div>
 
           {/* Conflict Resolution Log */}
           {activePlan.conflict_resolutions.length > 0 && (
-            <div className="surface-card p-6 space-y-3">
+            <SurfaceCard className="space-y-3">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="h-5 w-5 text-amber-500" aria-hidden="true" />
-                <h3 className="text-base font-bold">Multi-Agent Conflict Arbitration</h3>
+                <ShieldAlert className="h-4.5 w-4.5 text-amber-600" aria-hidden="true" />
+                <h3 className="text-base font-semibold text-slate-900">Multi-Agent Conflict Arbitration</h3>
               </div>
-              <p className="text-xs text-muted">
+              <p className="text-xs text-slate-600">
                 Cases where Trend Scout or Influencer Intel predicted strong performance, but Campaign Auditor flagged risk signals:
               </p>
               <div className="grid gap-3 md:grid-cols-3">
                 {activePlan.conflict_resolutions.map((c) => (
                   <div key={c.creator_id} className="surface-elevated p-4 space-y-1.5 text-xs">
-                    <p className="font-bold font-mono text-blue-500">{c.creator_id}</p>
-                    <p>
-                      <span className="font-semibold">Trend:</span> {c.trend_signal}
+                    <p className="font-semibold font-mono text-indigo-600">{c.creator_id}</p>
+                    <p className="text-slate-600">
+                      <span className="font-semibold text-slate-800">Trend:</span> {c.trend_signal}
                     </p>
-                    <p>
-                      <span className="font-semibold">Intel:</span> {c.intel_signal}
+                    <p className="text-slate-600">
+                      <span className="font-semibold text-slate-800">Intel:</span> {c.intel_signal}
                     </p>
-                    <p className="text-amber-600 dark:text-amber-300">
+                    <p className="text-amber-800">
                       <span className="font-semibold">Auditor:</span> {c.auditor_signal}
                     </p>
-                    <p className="pt-1 border-t border-[var(--border-subtle)] font-semibold">{c.final_resolution}</p>
+                    <p className="pt-1.5 border-t border-slate-200 font-semibold text-slate-900">
+                      {c.final_resolution}
+                    </p>
                   </div>
                 ))}
               </div>
-            </div>
+            </SurfaceCard>
           )}
 
           {/* Quick Action Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 surface-elevated p-4 text-xs">
-            <span className="text-muted">{activePlan.commercial_pricing_disclaimer}</span>
+          <div className="surface-elevated p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="text-slate-500">{activePlan.commercial_pricing_disclaimer}</span>
             <button
               type="button"
               onClick={() => onNavigate("recommendations")}
-              className="inline-flex items-center gap-1.5 font-bold text-blue-500 hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
             >
               <span>Inspect {activePlan.selected_creators.length} Selected Creators &amp; Rejected Alternatives</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -682,14 +694,20 @@ export function CommandCenterView({
       )}
 
       {/* Native <dialog> Plan Approval Modal */}
-      <ModalDialog open={approveOpen} onClose={() => setApproveOpen(false)} title="Approve Campaign Strategy Plan">
+      <ModalDialog
+        open={approveOpen}
+        onClose={() => setApproveOpen(false)}
+        title="Approve Campaign Strategy Plan"
+        subtitle={`Locks Revision v${activePlan?.revision_number || 1} in Campaign History`}
+      >
         <form onSubmit={handleConfirmApprove} className="space-y-4">
-          <p className="text-sm text-muted">
-            Approving locks Revision v{activePlan?.revision_number || 1} ({formatINR(activePlan?.total_allocated_inr || 0)} across{" "}
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Approving locks Revision v{activePlan?.revision_number || 1} (
+            <strong className="text-slate-900 tabular-nums">{formatINR(activePlan?.total_allocated_inr || 0)}</strong> across{" "}
             {activePlan?.selected_creators.length || 0} creators) in Campaign History and unlocks final PDF/CSV export.
           </p>
           <div>
-            <label htmlFor="approver-name" className="block text-xs font-semibold mb-1">
+            <label htmlFor="approver-name" className="block text-xs font-medium text-slate-700 mb-1.5">
               Approver Name / Role
             </label>
             <input
@@ -698,11 +716,11 @@ export function CommandCenterView({
               required
               value={approverName}
               onChange={(e) => setApproverName(e.target.value)}
-              className="w-full min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm"
+              className="saas-input w-full min-h-10 px-3 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="approval-note" className="block text-xs font-semibold mb-1">
+            <label htmlFor="approval-note" className="block text-xs font-medium text-slate-700 mb-1.5">
               Decision Note
             </label>
             <textarea
@@ -710,21 +728,17 @@ export function CommandCenterView({
               rows={2}
               value={approvalNote}
               onChange={(e) => setApprovalNote(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-sm"
+              className="saas-input w-full p-3 text-sm"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setApproveOpen(false)}
-              className="min-h-10 rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-semibold cursor-pointer"
-            >
+            <Button type="button" variant="secondary" size="md" onClick={() => setApproveOpen(false)}>
               Cancel
-            </button>
+            </Button>
             <button
               type="submit"
               disabled={approving}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-bold text-white hover:bg-emerald-500 cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>{approving ? "Approving..." : "Confirm Approval"}</span>

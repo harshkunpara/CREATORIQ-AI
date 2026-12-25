@@ -1,6 +1,7 @@
 "use client";
 
 import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Badge, Button, EmptyState, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { api } from "@/lib/api";
 import { formatCountCompact, formatINR } from "@/lib/formatters";
 import type { CampaignPlan } from "@/lib/types";
@@ -15,96 +16,150 @@ export function ReportsExportsView({
 }) {
   if (!activePlan?.campaign_id) {
     return (
-      <div className="surface-card p-8 text-center space-y-3">
-        <FileText className="mx-auto h-10 w-10 text-blue-500" aria-hidden="true" />
-        <h1 className="text-xl font-bold">Reports &amp; Exports</h1>
-        <p className="text-sm text-muted">Generate and save a campaign plan first to export formatted PDF briefs and CSV allocations.</p>
-        <button
-          type="button"
-          onClick={() => onNavigate("workspace")}
-          className="min-h-10 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white cursor-pointer"
-        >
-          Go to Campaign Workspace
-        </button>
-      </div>
+      <EmptyState
+        icon={<FileText className="h-5 w-5" aria-hidden="true" />}
+        title="Reports & Exports"
+        description="Generate and save a campaign plan first to export formatted PDF executive briefs and spreadsheet-ready CSV creator allocation matrices."
+        action={
+          <Button variant="primary" onClick={() => onNavigate("workspace")}>
+            Go to Campaign Workspace
+          </Button>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Reports &amp; Exports</h1>
-        <p className="text-sm text-muted mt-0.5">
-          Download executive PDF campaign strategy briefs and structured CSV creator allocations for{" "}
-          <span className="font-mono font-semibold">{activePlan.campaign_id}</span>.
-        </p>
-      </div>
+      <SectionHeader
+        eyebrow="Export Center"
+        title="Reports & Exports"
+        description={`Download executive PDF campaign strategy briefs and structured CSV creator allocations for ${activePlan.campaign_id}.`}
+        badge={
+          <Badge tone={activePlan.status === "approved" ? "emerald" : "indigo"}>
+            {activePlan.status.toUpperCase()} · v{activePlan.revision_number}
+          </Badge>
+        }
+      />
 
       <div className="grid gap-5 md:grid-cols-2">
-        <div className="surface-card p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-blue-500">
-              <FileText className="h-6 w-6" aria-hidden="true" />
+        <SurfaceCard interactive className="flex flex-col justify-between space-y-5">
+          <div className="flex items-start gap-3.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+              <FileText className="h-5 w-5" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="font-bold text-base">Executive Campaign Brief (PDF)</h2>
-              <p className="text-xs text-muted">Includes portfolio KPIs, anonymized allocations, risk signals, and baseline comparison.</p>
+            <div className="space-y-1">
+              <h2 className="font-semibold text-base text-slate-900">Executive Campaign Brief (PDF)</h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Formatted stakeholder document with portfolio KPIs, anonymized allocations, risk signals, and baseline lift comparison.
+              </p>
             </div>
           </div>
           <a
             href={api.pdfExportUrl(activePlan.campaign_id)}
             download={`creatoriq_${activePlan.campaign_id}.pdf`}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-blue-500"
+            className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Download Campaign PDF</span>
           </a>
-        </div>
+        </SurfaceCard>
 
-        <div className="surface-card p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
-              <FileSpreadsheet className="h-6 w-6" aria-hidden="true" />
+        <SurfaceCard interactive className="flex flex-col justify-between space-y-5">
+          <div className="flex items-start gap-3.5">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-600">
+              <FileSpreadsheet className="h-5 w-5" aria-hidden="true" />
             </span>
-            <div>
-              <h2 className="font-bold text-base">Creator Allocation Matrix (CSV)</h2>
-              <p className="text-xs text-muted">Spreadsheet-ready export with 80% CQR intervals, INR splits, and reasoning notes.</p>
+            <div className="space-y-1">
+              <h2 className="font-semibold text-base text-slate-900">Creator Allocation Matrix (CSV)</h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Spreadsheet-ready matrix containing creator tiers, 80% CQR intervals, INR budget splits, deliverables, and audit notes.
+              </p>
             </div>
           </div>
           <a
             href={api.csvExportUrl(activePlan.campaign_id)}
             download={`creatoriq_${activePlan.campaign_id}.csv`}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 py-2 text-sm font-bold hover:border-emerald-500/60"
+            className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition-colors"
           >
-            <Download className="h-4 w-4" aria-hidden="true" />
+            <Download className="h-4 w-4 text-emerald-600" aria-hidden="true" />
             <span>Download Creator CSV</span>
           </a>
-        </div>
+        </SurfaceCard>
       </div>
 
-      {/* Live Preview Summary */}
-      <div className="surface-card p-6 space-y-3 text-xs">
-        <h2 className="text-base font-bold">Export Payload Preview ({activePlan.constraints.campaign_title})</h2>
-        <p className="text-muted">{activePlan.executive_summary}</p>
-        <div className="grid gap-3 sm:grid-cols-4 pt-2">
-          <div className="surface-elevated p-3">
-            <span className="text-muted block">Total Allocated</span>
-            <span className="font-mono font-bold text-sm">{formatINR(activePlan.total_allocated_inr)}</span>
-          </div>
-          <div className="surface-elevated p-3">
-            <span className="text-muted block">Expected Views</span>
-            <span className="font-mono font-bold text-sm">{formatCountCompact(activePlan.expected_views_median)}</span>
-          </div>
-          <div className="surface-elevated p-3">
-            <span className="text-muted block">Expected Engagements</span>
-            <span className="font-mono font-bold text-sm">{formatCountCompact(activePlan.expected_engagements_median)}</span>
-          </div>
-          <div className="surface-elevated p-3">
-            <span className="text-muted block">Status / Revision</span>
-            <span className="font-mono font-bold text-sm uppercase">{activePlan.status} v{activePlan.revision_number}</span>
+      {/* Live Export Payload Preview */}
+      <SurfaceCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Export Payload Preview ({activePlan.constraints.campaign_title})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">{activePlan.executive_summary}</p>
           </div>
         </div>
-      </div>
+
+        <div className="grid gap-3 sm:grid-cols-4 text-xs">
+          <div className="surface-elevated p-3.5">
+            <span className="text-slate-500 block">Total Allocated</span>
+            <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums mt-0.5 block">
+              {formatINR(activePlan.total_allocated_inr)}
+            </span>
+          </div>
+          <div className="surface-elevated p-3.5">
+            <span className="text-slate-500 block">Expected Views</span>
+            <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums mt-0.5 block">
+              {formatCountCompact(activePlan.expected_views_median)}
+            </span>
+          </div>
+          <div className="surface-elevated p-3.5">
+            <span className="text-slate-500 block">Expected Engagements</span>
+            <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums mt-0.5 block">
+              {formatCountCompact(activePlan.expected_engagements_median)}
+            </span>
+          </div>
+          <div className="surface-elevated p-3.5">
+            <span className="text-slate-500 block">Status / Revision</span>
+            <span className="font-mono font-semibold text-sm text-slate-900 uppercase mt-0.5 block">
+              {activePlan.status} v{activePlan.revision_number}
+            </span>
+          </div>
+        </div>
+
+        {/* Tabular Creator Preview */}
+        <div className="table-region" tabIndex={0} role="region" aria-label="Export creator allocation preview">
+          <table className="w-full text-left text-xs">
+            <thead className="text-slate-600">
+              <tr>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Creator ID</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Niche &amp; Tier</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Deliverables</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Allocated INR</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">80% Views CQR</th>
+                <th scope="col" className="px-4 py-2.5 font-semibold">Audit Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {activePlan.selected_creators.map((c) => (
+                <tr key={c.creator_id} className="hover:bg-slate-50/70">
+                  <td className="px-4 py-2.5 font-mono font-semibold text-indigo-700">{c.creator_id}</td>
+                  <td className="px-4 py-2.5 text-slate-700">
+                    {c.primary_niche} · {c.tier}
+                  </td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-slate-700">{c.deliverables}x</td>
+                  <td className="px-4 py-2.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {formatINR(c.allocated_inr)}
+                  </td>
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-slate-600">
+                    {formatCountCompact(c.predicted_views_low80)} – {formatCountCompact(c.predicted_views_high80)}
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-600">{c.auditor_risk_label}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </SurfaceCard>
     </div>
   );
 }

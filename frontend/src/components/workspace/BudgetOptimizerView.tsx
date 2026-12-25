@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, ArrowRightLeft, Loader2, PieChart as PieIcon, RefreshCw } from "lucide-react";
+import { ArrowRightLeft, Loader2, PieChart as PieIcon, RefreshCw } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -13,7 +13,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { CHART_COLORS, CHART_SERIES_PALETTE, LIGHT_AXIS_TICK, LIGHT_TOOLTIP_STYLE } from "@/components/ui/ChartTheme";
 import { RiskBadge } from "@/components/ui/RiskBadge";
+import { Badge, Button, EmptyState, ErrorAlert, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { formatCountCompact, formatINR, formatINRCompact } from "@/lib/formatters";
 import type { CampaignPlan, ObjectiveType, PlanDiffSummary } from "@/lib/types";
 import type { WorkspaceTabId } from "./SidebarNav";
@@ -34,8 +36,6 @@ interface BudgetOptimizerViewProps {
   onNavigate: (tab: WorkspaceTabId) => void;
 }
 
-const BAR_COLORS = ["#3b82f6", "#8b5cf6", "#06b6d4", "#10b981", "#6366f1", "#ec4899", "#f59e0b", "#14b8a6"];
-
 export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNavigate }: BudgetOptimizerViewProps) {
   const [budgetInr, setBudgetInr] = useState<number>(activePlan?.total_budget_inr || 1_000_000);
   const [maxShare, setMaxShare] = useState<number>(activePlan?.applied_max_creator_share_pct ?? 35);
@@ -52,18 +52,16 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
 
   if (!activePlan) {
     return (
-      <div className="surface-card p-8 text-center space-y-3">
-        <PieIcon className="mx-auto h-10 w-10 text-violet-500" aria-hidden="true" />
-        <h1 className="text-xl font-bold">Constrained Budget Optimizer</h1>
-        <p className="text-sm text-muted">Generate an initial campaign plan first to run live budget scenarios (₹10L → ₹6L → custom).</p>
-        <button
-          type="button"
-          onClick={() => onNavigate("workspace")}
-          className="min-h-10 rounded-xl bg-blue-600 px-5 py-2 text-sm font-semibold text-white cursor-pointer"
-        >
-          Go to Campaign Workspace
-        </button>
-      </div>
+      <EmptyState
+        icon={<PieIcon className="h-5 w-5" aria-hidden="true" />}
+        title="Constrained Budget Optimizer"
+        description="Generate an initial campaign plan in the Campaign Workspace first to simulate budget scenarios (₹10L → ₹6L → custom INR targets)."
+        action={
+          <Button variant="primary" onClick={() => onNavigate("workspace")}>
+            Go to Campaign Workspace
+          </Button>
+        }
+      />
     );
   }
 
@@ -119,54 +117,67 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Intelligent Budget Optimizer</h1>
-        <p className="text-sm text-muted mt-0.5">
-          Real SciPy HiGHS MILP solver enforcing zero budget overflow, anti-concentration caps, and risk-adjusted authentic ROI.
-        </p>
-      </div>
+      <SectionHeader
+        eyebrow="Constrained Portfolio Solver"
+        title="Intelligent Budget Optimizer"
+        description="Real SciPy HiGHS MILP solver enforcing zero budget overflow, anti-concentration caps, and risk-adjusted authentic ROI."
+        badge={
+          <Badge tone="indigo">
+            v{activePlan.revision_number} · {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
+          </Badge>
+        }
+      />
 
-      {errorMsg && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs font-semibold text-rose-500">
-          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <ErrorAlert title="Recalculation Failed" message={errorMsg} />}
 
       {/* Controls Card */}
-      <div className="surface-card p-6 space-y-5">
+      <SurfaceCard className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold">Interactive Budget &amp; Constraint Scenarios</h2>
-            <p className="text-xs text-muted">Test ₹10,00,000 vs ₹6,00,000 or custom INR budgets with live MILP recalculation.</p>
+            <h2 className="text-base font-semibold text-slate-900">Interactive Budget &amp; Constraint Scenarios</h2>
+            <p className="text-xs text-slate-500">
+              Test ₹10,00,000 vs ₹6,00,000 or custom INR budgets with live MILP recalculation.
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {[
               { label: "₹10,00,000 Initial", val: 1_000_000 },
               { label: "₹6,00,000 Revised", val: 600_000 },
               { label: "₹15,00,000 Scale", val: 1_500_000 },
-            ].map((preset) => (
-              <button
-                key={preset.val}
-                type="button"
-                disabled={busy}
-                onClick={() => runRecalc(preset.val, excludedIds, delivOverrides, objective, false, `Set budget to ₹${preset.val.toLocaleString("en-IN")}`)}
-                className={`min-h-9 rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors ${
-                  activePlan.total_budget_inr === preset.val
-                    ? "border-blue-500 bg-blue-600 text-white"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)] hover:border-blue-500/60"
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
+            ].map((preset) => {
+              const active = activePlan.total_budget_inr === preset.val;
+              return (
+                <button
+                  key={preset.val}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    runRecalc(
+                      preset.val,
+                      excludedIds,
+                      delivOverrides,
+                      objective,
+                      false,
+                      `Set budget to ₹${preset.val.toLocaleString("en-IN")}`
+                    )
+                  }
+                  className={`min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                    active
+                      ? "border-indigo-600 bg-indigo-600 text-white shadow-2xs"
+                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-white"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div className="grid gap-4 md:grid-cols-4 items-end">
           <div>
-            <label htmlFor="budget-input" className="block text-xs font-semibold text-muted mb-1">
-              Custom Budget (INR ₹): {formatINRCompact(budgetInr)}
+            <label htmlFor="budget-input" className="block text-xs font-medium text-slate-600 mb-1.5">
+              Custom Budget (INR ₹): <span className="font-mono font-semibold text-slate-900">{formatINRCompact(budgetInr)}</span>
             </label>
             <input
               id="budget-input"
@@ -176,19 +187,19 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
               step={25000}
               value={budgetInr}
               onChange={(e) => setBudgetInr(Math.max(25000, Number(e.target.value) || 100000))}
-              className="w-full min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm font-mono"
+              className="saas-input w-full min-h-10 px-3 text-sm font-mono tabular-nums"
             />
           </div>
 
           <div>
-            <label htmlFor="opt-objective" className="block text-xs font-semibold text-muted mb-1">
+            <label htmlFor="opt-objective" className="block text-xs font-medium text-slate-600 mb-1.5">
               Optimization Objective
             </label>
             <select
               id="opt-objective"
               value={objective}
               onChange={(e) => setObjective(e.target.value as ObjectiveType)}
-              className="w-full min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm"
+              className="saas-input w-full min-h-10 px-3 text-sm"
             >
               <option value="engagement">Max Authentic Engagement</option>
               <option value="balanced">Balanced Reach + Engagement</option>
@@ -197,15 +208,15 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
           </div>
 
           <div>
-            <label htmlFor="opt-risk-tol" className="block text-xs font-semibold text-muted mb-1">
-              Risk Policy ({maxShare}% Cap)
+            <label htmlFor="opt-risk-tol" className="block text-xs font-medium text-slate-600 mb-1.5">
+              Risk Policy (<span className="font-mono">{maxShare}%</span> Cap)
             </label>
-            <div className="flex gap-2">
+            <div className="flex gap-2 items-center">
               <select
                 id="opt-risk-tol"
                 value={riskTol}
                 onChange={(e) => setRiskTol(e.target.value as "strict" | "moderate" | "permissive")}
-                className="w-1/2 min-h-10 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 text-xs"
+                className="saas-input w-1/2 min-h-10 px-2 text-xs"
               >
                 <option value="strict">Strict</option>
                 <option value="moderate">Moderate</option>
@@ -220,24 +231,26 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                 step={5}
                 value={maxShare}
                 onChange={(e) => setMaxShare(Number(e.target.value))}
-                className="w-1/2 min-h-10"
+                className="w-1/2 min-h-10 cursor-pointer"
               />
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="md"
             disabled={busy}
             onClick={() => runRecalc(budgetInr)}
-            className="min-h-10 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-4 py-2 text-sm font-bold text-white shadow-md hover:opacity-95 cursor-pointer"
+            className="min-h-10 w-full"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
             <span>{busy ? "Solving MILP..." : "Recalculate Plan"}</span>
-          </button>
+          </Button>
         </div>
 
         {/* Budget Slider */}
-        <div>
+        <div className="space-y-1.5 pt-1">
           <label htmlFor="budget-slider" className="visually-hidden">
             Slide budget in INR
           </label>
@@ -249,9 +262,9 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
             step={50000}
             value={Math.min(2500000, budgetInr)}
             onChange={(e) => setBudgetInr(Number(e.target.value))}
-            className="w-full"
+            className="w-full cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] font-mono text-muted">
+          <div className="flex justify-between text-[11px] font-mono text-slate-500 tabular-nums">
             <span>₹1L</span>
             <span>₹6L</span>
             <span>₹10L</span>
@@ -259,44 +272,44 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
             <span>₹25L</span>
           </div>
         </div>
-      </div>
+      </SurfaceCard>
 
       {/* Live Diff Banner when Recalculated */}
       {lastDiff && (
-        <div className="surface-card border-blue-500/40 bg-blue-500/5 p-5 space-y-2">
-          <div className="flex items-center gap-2 font-bold text-sm text-blue-500">
+        <div className="surface-card border-indigo-200 bg-indigo-50/50 p-5 space-y-3">
+          <div className="flex items-center gap-2 font-semibold text-sm text-indigo-700">
             <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />
             <span>Plan Recalculation Comparison (Old vs New · Revision v{activePlan.revision_number})</span>
           </div>
           <div className="grid gap-3 sm:grid-cols-4 text-xs">
-            <div className="surface-elevated p-3">
-              <span className="text-muted block">Budget Change</span>
-              <span className="font-mono font-bold text-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <span className="text-slate-500 block">Budget Change</span>
+              <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums">
                 {formatINR(lastDiff.previous_budget_inr)} → {formatINR(lastDiff.new_budget_inr)}
               </span>
             </div>
-            <div className="surface-elevated p-3">
-              <span className="text-muted block">Expected Views Shift</span>
-              <span className="font-mono font-bold text-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <span className="text-slate-500 block">Expected Views Shift</span>
+              <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums">
                 {lastDiff.views_delta_median >= 0 ? "+" : ""}
                 {formatCountCompact(lastDiff.views_delta_median)}
               </span>
             </div>
-            <div className="surface-elevated p-3">
-              <span className="text-muted block">Expected Eng. Shift</span>
-              <span className="font-mono font-bold text-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <span className="text-slate-500 block">Expected Eng. Shift</span>
+              <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums">
                 {lastDiff.engagements_delta_median >= 0 ? "+" : ""}
                 {formatCountCompact(lastDiff.engagements_delta_median)}
               </span>
             </div>
-            <div className="surface-elevated p-3">
-              <span className="text-muted block">Roster Changes</span>
-              <span className="font-mono font-bold text-sm">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <span className="text-slate-500 block">Roster Changes</span>
+              <span className="font-mono font-semibold text-sm text-slate-900 tabular-nums">
                 +{lastDiff.added_creators.length} added / -{lastDiff.removed_creators.length} removed
               </span>
             </div>
           </div>
-          <ul className="text-xs text-muted space-y-0.5 pt-1">
+          <ul className="text-xs text-slate-600 space-y-0.5 pt-1">
             {lastDiff.tradeoff_notes.map((n, i) => (
               <li key={i}>• {n}</li>
             ))}
@@ -306,74 +319,97 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
 
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="surface-card p-6 lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">Creator Budget Distribution ({formatINR(activePlan.total_allocated_inr)})</h2>
-            <span className="text-xs font-mono text-emerald-500">
-              Remaining: {formatINR(activePlan.remaining_budget_inr)}
-            </span>
+        <SurfaceCard className="lg:col-span-7 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Creator Budget Distribution ({formatINR(activePlan.total_allocated_inr)})
+            </h2>
+            <Badge tone="emerald">Remaining: {formatINR(activePlan.remaining_budget_inr)}</Badge>
           </div>
           <div className="h-72 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} layout="vertical" margin={{ left: 12, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                <XAxis type="number" tickFormatter={(v) => formatINRCompact(Number(v))} tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="creator_id" width={92} tick={{ fontSize: 11 }} />
-                <Tooltip formatter={(val) => formatINR(Number(val))} />
-                <Bar dataKey="allocated_inr" name="Allocated INR" radius={[0, 6, 6, 0]}>
+              <BarChart data={chartData} layout="vertical" margin={{ left: 12, right: 20, top: 8, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} horizontal={false} />
+                <XAxis
+                  type="number"
+                  tickFormatter={(v) => formatINRCompact(Number(v))}
+                  tick={LIGHT_AXIS_TICK}
+                  axisLine={{ stroke: CHART_COLORS.grid }}
+                />
+                <YAxis type="category" dataKey="creator_id" width={92} tick={LIGHT_AXIS_TICK} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} formatter={(val) => [formatINR(Number(val ?? 0)), "Allocated INR"]} />
+                <Bar dataKey="allocated_inr" name="Allocated INR" radius={[0, 6, 6, 0]} maxBarSize={28}>
                   {chartData.map((_, i) => (
-                    <Cell key={i} fill={BAR_COLORS[i % BAR_COLORS.length]} />
+                    <Cell key={i} fill={CHART_SERIES_PALETTE[i % CHART_SERIES_PALETTE.length]} />
                   ))}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </SurfaceCard>
 
-        <div className="surface-card p-6 lg:col-span-5 space-y-3">
-          <h2 className="text-base font-bold">vs. Most-Followed Naive Selection</h2>
-          <p className="text-xs text-muted">
-            Identical {formatINR(activePlan.total_budget_inr)} budget &amp; rate cards:{" "}
-            <strong className="text-emerald-500">
-              +{activePlan.authentic_engagement_lift_vs_most_followed_pct}% authentic engagements
-            </strong>
-          </p>
+        <SurfaceCard className="lg:col-span-5 space-y-3">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">vs. Most-Followed Naive Selection</h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Identical {formatINR(activePlan.total_budget_inr)} budget &amp; rate cards:{" "}
+              <strong className="text-emerald-700 font-semibold">
+                +{activePlan.authentic_engagement_lift_vs_most_followed_pct}% authentic engagements
+              </strong>
+            </p>
+          </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={baselineCompareData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
-                <XAxis dataKey="strategy" tick={{ fontSize: 11 }} />
-                <YAxis tickFormatter={(v) => formatCountCompact(Number(v))} tick={{ fontSize: 11 }} width={55} />
-                <Tooltip formatter={(val) => Number(val).toLocaleString("en-IN")} />
-                <Legend />
-                <Bar dataKey="authentic_engagements" name="Authentic Engagements" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+              <BarChart data={baselineCompareData} margin={{ top: 8, right: 12, left: 0, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+                <XAxis dataKey="strategy" tick={LIGHT_AXIS_TICK} axisLine={{ stroke: CHART_COLORS.grid }} />
+                <YAxis
+                  tickFormatter={(v) => formatCountCompact(Number(v))}
+                  tick={LIGHT_AXIS_TICK}
+                  axisLine={false}
+                  tickLine={false}
+                  width={55}
+                />
+                <Tooltip
+                  contentStyle={LIGHT_TOOLTIP_STYLE}
+                  formatter={(val) => [Number(val ?? 0).toLocaleString("en-IN"), "Authentic Engagements"]}
+                />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Bar
+                  dataKey="authentic_engagements"
+                  name="Authentic Engagements"
+                  fill={CHART_COLORS.indigo}
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={56}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
-        </div>
+        </SurfaceCard>
       </div>
 
       {/* Editable Roster Table */}
       <div className="surface-card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-[var(--border-subtle)]">
-          <h2 className="text-base font-bold">Editable Portfolio Allocations</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-200 bg-white">
+          <h2 className="text-base font-semibold text-slate-900">Editable Portfolio Allocations</h2>
           {excludedIds.length > 0 && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setExcludedIds([]);
                 setDelivOverrides({});
                 runRecalc(budgetInr, [], {}, objective, true, "Reset manual creator exclusions");
               }}
-              className="text-xs font-semibold text-blue-500 hover:underline cursor-pointer"
             >
               Reset Manual Exclusions ({excludedIds.length})
-            </button>
+            </Button>
           )}
         </div>
-        <div className="table-region" tabIndex={0} role="region" aria-label="Editable creator budget allocation table">
+        <div className="table-region border-0 rounded-none" tabIndex={0} role="region" aria-label="Editable creator budget allocation table">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[var(--bg-elevated)] text-muted">
+            <thead className="text-slate-600">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Creator ID</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Tier / Niche</th>
@@ -385,11 +421,11 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                 <th scope="col" className="px-4 py-3 font-semibold text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
+            <tbody className="divide-y divide-slate-200">
               {activePlan.selected_creators.map((c) => (
-                <tr key={c.creator_id}>
-                  <td className="px-4 py-3 font-mono font-bold">{c.creator_id}</td>
-                  <td className="px-4 py-3">
+                <tr key={c.creator_id} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="px-4 py-3 font-mono font-semibold text-slate-900">{c.creator_id}</td>
+                  <td className="px-4 py-3 text-slate-700">
                     {c.tier} · {c.primary_niche}
                   </td>
                   <td className="px-4 py-3">
@@ -399,17 +435,28 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                       onChange={(e) => {
                         const next = { ...delivOverrides, [c.creator_id]: Number(e.target.value) };
                         setDelivOverrides(next);
-                        runRecalc(budgetInr, excludedIds, next, objective, false, `Updated ${c.creator_id} deliverables to ${e.target.value}x`);
+                        runRecalc(
+                          budgetInr,
+                          excludedIds,
+                          next,
+                          objective,
+                          false,
+                          `Updated ${c.creator_id} deliverables to ${e.target.value}x`
+                        );
                       }}
-                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-xs font-mono"
+                      className="saas-input px-2 py-1 text-xs font-mono"
                     >
                       <option value={1}>1x Post</option>
                       <option value={2}>2x Posts</option>
                     </select>
                   </td>
-                  <td className="px-4 py-3 font-mono font-bold">{formatINR(c.allocated_inr)}</td>
-                  <td className="px-4 py-3 font-mono">{c.budget_share_pct}%</td>
-                  <td className="px-4 py-3 font-mono">{formatCountCompact(c.predicted_engagements_median)}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-slate-900 tabular-nums">
+                    {formatINR(c.allocated_inr)}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-slate-700 tabular-nums">{c.budget_share_pct}%</td>
+                  <td className="px-4 py-3 font-mono text-slate-900 tabular-nums">
+                    {formatCountCompact(c.predicted_engagements_median)}
+                  </td>
                   <td className="px-4 py-3">
                     <RiskBadge label={c.auditor_risk_label} />
                   </td>
@@ -422,7 +469,7 @@ export function BudgetOptimizerView({ activePlan, lastDiff, onRecalculate, onNav
                         setExcludedIds(next);
                         runRecalc(budgetInr, next, delivOverrides, objective, false, `Exclude ${c.creator_id}`);
                       }}
-                      className="rounded-lg border border-rose-500/35 px-2.5 py-1 text-xs font-semibold text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                      className="rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
                     >
                       Exclude
                     </button>
