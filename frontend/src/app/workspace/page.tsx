@@ -1,8 +1,11 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { ArrowUpRight, Menu } from "lucide-react";
+import { ErrorAlert } from "@/components/ui/SurfaceCard";
+import { useToast } from "@/components/ui/ToastProvider";
 import { BudgetOptimizerView } from "@/components/workspace/BudgetOptimizerView";
 import { CampaignAuditView } from "@/components/workspace/CampaignAuditView";
 import { CampaignHistoryView } from "@/components/workspace/CampaignHistoryView";
@@ -24,6 +27,7 @@ const DEFAULT_PROMPT =
 
 function WorkspaceShell() {
   const searchParams = useSearchParams();
+  const { notify } = useToast();
   const initialTab = (searchParams.get("tab") as WorkspaceTabId) || "workspace";
   const initialPrompt = searchParams.get("prompt") || DEFAULT_PROMPT;
 
@@ -99,9 +103,16 @@ function WorkspaceShell() {
       setActivePlan(plan);
       setLastDiff(null);
       setBackendError(null);
+      notify({
+        tone: "success",
+        title: "Sample Campaign Generated",
+        description: `${plan.campaign_id} allocated ${formatINR(plan.total_allocated_inr)} across ${plan.selected_creators.length} creators.`,
+      });
       await refreshMeta();
     } catch (err) {
-      setBackendError(err instanceof Error ? err.message : "Failed to generate demo campaign plan.");
+      const msg = err instanceof Error ? err.message : "Failed to generate demo campaign plan.";
+      setBackendError(msg);
+      notify({ tone: "error", title: "Generation Failed", description: msg });
     }
   };
 
@@ -123,6 +134,11 @@ function WorkspaceShell() {
     });
     setActivePlan(res.updated_plan);
     setLastDiff(res.diff);
+    notify({
+      tone: "success",
+      title: `Allocation Updated (v${res.updated_plan.revision_number})`,
+      description: `${formatINR(res.updated_plan.total_allocated_inr)} allocated across ${res.updated_plan.selected_creators.length} creators.`,
+    });
     await refreshMeta();
   };
 
@@ -145,6 +161,11 @@ function WorkspaceShell() {
     });
     setActivePlan(res.updated_plan);
     setLastDiff(res.diff);
+    notify({
+      tone: "info",
+      title: mode === "replace" ? `Replaced ${creatorId}` : `Excluded ${creatorId}`,
+      description: `Re-optimized portfolio in v${res.updated_plan.revision_number}.`,
+    });
     await refreshMeta();
   };
 
@@ -164,6 +185,11 @@ function WorkspaceShell() {
     });
     setActivePlan(res.updated_plan);
     setLastDiff(res.diff);
+    notify({
+      tone: "success",
+      title: `Reconsidered & Pinned ${creatorId}`,
+      description: `Portfolio recalculated to v${res.updated_plan.revision_number}.`,
+    });
     await refreshMeta();
   };
 
@@ -179,6 +205,11 @@ function WorkspaceShell() {
     if (resp.action_type === "recalculate" && resp.recalculate_result) {
       setActivePlan(resp.recalculate_result.updated_plan);
       setLastDiff(resp.recalculate_result.diff);
+      notify({
+        tone: "success",
+        title: `Plan Updated (v${resp.recalculate_result.updated_plan.revision_number})`,
+        description: resp.interpretation_summary,
+      });
       await refreshMeta();
     }
     return resp;
@@ -195,11 +226,21 @@ function WorkspaceShell() {
     setPromptText(detail.objective_text || detail.plan.constraints.campaign_title);
     setLastDiff(null);
     setActiveTab("workspace");
+    notify({
+      tone: "info",
+      title: `Loaded ${campaignId}`,
+      description: `Version v${detail.plan.revision_number} opened in Campaign Workspace.`,
+    });
   };
 
   const handleRevisionRestored = (restoredPlan: CampaignPlan, diff: PlanDiffSummary) => {
     setActivePlan(restoredPlan);
     setLastDiff(diff);
+    notify({
+      tone: "success",
+      title: `Restored Snapshot -> v${restoredPlan.revision_number}`,
+      description: `Portfolio restored as non-destructive revision.`,
+    });
     refreshMeta();
   };
 
@@ -209,11 +250,14 @@ function WorkspaceShell() {
       setActivePlan(null);
       setLastDiff(null);
     }
+    notify({ tone: "info", title: `Deleted ${campaignId}` });
     await refreshMeta();
   };
 
+  const currentModuleLabel = WORKSPACE_MODULES.find((m) => m.id === activeTab)?.label || "Workspace";
+
   return (
-    <div className="min-h-dvh flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="min-h-dvh flex bg-[#F8F9FC] text-slate-900">
       <SidebarNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -223,119 +267,156 @@ function WorkspaceShell() {
       />
 
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Utility Bar */}
-        <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-md px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 text-xs">
-              <span className="font-bold uppercase tracking-wider text-muted">
-                {WORKSPACE_MODULES.find((m) => m.id === activeTab)?.label}
-              </span>
+        {/* Enterprise Top Header Bar */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 sm:px-6">
+          <div className="flex h-14 items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Open sidebar navigation"
+                className="lg:hidden inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <Menu className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <div className="flex items-center gap-2 text-sm min-w-0">
+                <span className="hidden sm:inline text-slate-400 font-medium">Workspace</span>
+                <span className="hidden sm:inline text-slate-300">/</span>
+                <h1 className="truncate font-semibold text-slate-900 tracking-tight">{currentModuleLabel}</h1>
+              </div>
+
               {activePlan && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-blue-500/35 bg-blue-500/10 px-3 py-1 font-mono font-semibold text-blue-600 dark:text-blue-300">
-                  {activePlan.campaign_id} · v{activePlan.revision_number} · {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
+                <span className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-mono font-medium text-indigo-700 tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-600" />
+                  {activePlan.campaign_id} · v{activePlan.revision_number} ·{" "}
+                  {formatINR(activePlan.total_allocated_inr)} / {formatINR(activePlan.total_budget_inr)}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2.5">
+
+            <div className="flex items-center gap-2.5 shrink-0">
               {healthInfo && (
-                <span className="hidden md:inline-block rounded-lg bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-mono text-muted">
-                  DB: {healthInfo.database_backend} · {healthInfo.primary_ml_model}
+                <span className="hidden lg:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-mono text-slate-600">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {healthInfo.database_backend} · {healthInfo.primary_ml_model}
                 </span>
               )}
-              <ThemeToggle compact />
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+              >
+                <span>Overview</span>
+                <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </header>
 
         <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {backendError && (
-            <div role="alert" className="mb-6 surface-card border-rose-500/40 bg-rose-500/10 p-4 text-xs font-semibold text-rose-600 dark:text-rose-300">
-              Backend connection notice: {backendError} — ensure the FastAPI backend is running.
+            <div className="mb-6">
+              <ErrorAlert
+                title="Backend API Connection Issue"
+                message={`${backendError} Ensure the FastAPI server is running.`}
+                onRetry={refreshMeta}
+              />
             </div>
           )}
 
-          {activeTab === "dashboard" && (
-            <DashboardView
-              activePlan={activePlan}
-              healthInfo={healthInfo}
-              history={history}
-              onNavigate={setActiveTab}
-              onQuickGenerateSample={handleQuickSample}
-            />
-          )}
+          <div key={activeTab} className="view-enter">
+            {activeTab === "dashboard" && (
+              <DashboardView
+                activePlan={activePlan}
+                healthInfo={healthInfo}
+                history={history}
+                onNavigate={setActiveTab}
+                onQuickGenerateSample={handleQuickSample}
+              />
+            )}
 
-          {activeTab === "workspace" && (
-            <CommandCenterView
-              promptText={promptText}
-              onChangePrompt={setPromptText}
-              activePlan={activePlan}
-              lastDiff={lastDiff}
-              onPlanGenerated={(plan) => {
-                setActivePlan(plan);
-                setLastDiff(null);
-                refreshMeta();
-              }}
-              onPlanApproved={(plan) => {
-                setActivePlan(plan);
-                refreshMeta();
-              }}
-              onNavigate={setActiveTab}
-              onRunAnalyze={api.analyzeCampaign}
-              onRunGenerate={api.generatePlan}
-              onRunNLRevise={handleNLRevise}
-              onApproveCampaign={async (id, by, note) => {
-                const res = await api.approveCampaign(id, by, note);
-                return res.plan;
-              }}
-            />
-          )}
+            {activeTab === "workspace" && (
+              <CommandCenterView
+                promptText={promptText}
+                onChangePrompt={setPromptText}
+                activePlan={activePlan}
+                lastDiff={lastDiff}
+                onPlanGenerated={(plan) => {
+                  setActivePlan(plan);
+                  setLastDiff(null);
+                  notify({
+                    tone: "success",
+                    title: `Campaign Plan Ready (${plan.campaign_id})`,
+                    description: `${plan.selected_creators.length} creators selected using ${formatINR(plan.total_allocated_inr)}.`,
+                  });
+                  refreshMeta();
+                }}
+                onPlanApproved={(plan) => {
+                  setActivePlan(plan);
+                  notify({
+                    tone: "success",
+                    title: `Campaign ${plan.campaign_id} Approved`,
+                    description: `Status locked as APPROVED for ${formatINR(plan.total_allocated_inr)}.`,
+                  });
+                  refreshMeta();
+                }}
+                onNavigate={setActiveTab}
+                onRunAnalyze={api.analyzeCampaign}
+                onRunGenerate={api.generatePlan}
+                onRunNLRevise={handleNLRevise}
+                onApproveCampaign={async (id, by, note) => {
+                  const res = await api.approveCampaign(id, by, note);
+                  return res.plan;
+                }}
+              />
+            )}
 
-          {activeTab === "recommendations" && (
-            <RecommendationsView
-              activePlan={activePlan}
-              onInspectCreator={handleInspectCreator}
-              onExcludeAndRecalculate={handleExcludeFromRecommendations}
-              onPinAndRecalculate={handlePinFromRecommendations}
-              onNavigate={setActiveTab}
-            />
-          )}
+            {activeTab === "recommendations" && (
+              <RecommendationsView
+                activePlan={activePlan}
+                onInspectCreator={handleInspectCreator}
+                onExcludeAndRecalculate={handleExcludeFromRecommendations}
+                onPinAndRecalculate={handlePinFromRecommendations}
+                onNavigate={setActiveTab}
+              />
+            )}
 
-          {activeTab === "creators" && (
-            <CreatorIntelView selectedCreatorId={selectedCreatorId} onSelectCreator={setSelectedCreatorId} />
-          )}
+            {activeTab === "creators" && (
+              <CreatorIntelView selectedCreatorId={selectedCreatorId} onSelectCreator={setSelectedCreatorId} />
+            )}
 
-          {activeTab === "trends" && (
-            <TrendIntelView campaignNiches={activePlan?.constraints.relevant_niches || ["Skincare & Beauty", "College & Youth Lifestyle"]} />
-          )}
+            {activeTab === "trends" && (
+              <TrendIntelView campaignNiches={activePlan?.constraints.relevant_niches || ["Skincare & Beauty", "College & Youth Lifestyle"]} />
+            )}
 
-          {activeTab === "audit" && <CampaignAuditView onInspectCreator={handleInspectCreator} />}
+            {activeTab === "audit" && <CampaignAuditView onInspectCreator={handleInspectCreator} />}
 
-          {activeTab === "optimizer" && (
-            <BudgetOptimizerView
-              key={`${activePlan?.campaign_id || "none"}-v${activePlan?.revision_number || 0}`}
-              activePlan={activePlan}
-              lastDiff={lastDiff}
-              onRecalculate={handleRecalculate}
-              onNavigate={setActiveTab}
-            />
-          )}
+            {activeTab === "optimizer" && (
+              <BudgetOptimizerView
+                key={`${activePlan?.campaign_id || "none"}-v${activePlan?.revision_number || 0}`}
+                activePlan={activePlan}
+                lastDiff={lastDiff}
+                onRecalculate={handleRecalculate}
+                onNavigate={setActiveTab}
+              />
+            )}
 
-          {activeTab === "evaluation" && <ModelEvalView />}
+            {activeTab === "evaluation" && <ModelEvalView />}
 
-          {activeTab === "reports" && <ReportsExportsView activePlan={activePlan} onNavigate={setActiveTab} />}
+            {activeTab === "reports" && <ReportsExportsView activePlan={activePlan} onNavigate={setActiveTab} />}
 
-          {activeTab === "history" && (
-            <CampaignHistoryView
-              history={history}
-              activeCampaignId={activePlan?.campaign_id || null}
-              onRefresh={refreshMeta}
-              onLoadCampaign={handleLoadCampaign}
-              onRevisionRestored={handleRevisionRestored}
-              onCampaignDeleted={handleDeleteCampaign}
-            />
-          )}
+            {activeTab === "history" && (
+              <CampaignHistoryView
+                history={history}
+                activeCampaignId={activePlan?.campaign_id || null}
+                onRefresh={refreshMeta}
+                onLoadCampaign={handleLoadCampaign}
+                onRevisionRestored={handleRevisionRestored}
+                onCampaignDeleted={handleDeleteCampaign}
+              />
+            )}
 
-          {activeTab === "settings" && <SettingsView />}
+            {activeTab === "settings" && <SettingsView />}
+          </div>
         </main>
       </div>
     </div>
@@ -344,7 +425,13 @@ function WorkspaceShell() {
 
 export default function WorkspacePage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-muted">Loading CREATORIQ AI Workspace...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-dvh flex items-center justify-center bg-[#F8F9FC] text-sm text-slate-500">
+          Loading CREATORIQ AI Workspace...
+        </div>
+      }
+    >
       <WorkspaceShell />
     </Suspense>
   );
