@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ToastProvider } from "@/components/ui/ToastProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -26,18 +27,16 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
-        <meta name="color-scheme" content="light dark" />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`,
-          }}
-        />
+        <meta name="color-scheme" content="light" />
       </head>
-      <body className="min-h-dvh flex flex-col">
-        <a href="#main-content" className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
+      <body className="min-h-dvh flex flex-col bg-[#F8F9FC] text-slate-900">
+        <a
+          href="#main-content"
+          className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-md"
+        >
           Skip to main content
         </a>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
