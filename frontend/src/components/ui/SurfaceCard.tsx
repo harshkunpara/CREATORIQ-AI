@@ -64,16 +64,16 @@ export function SectionHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="section-heading flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="space-y-1">
         {eyebrow && (
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">{eyebrow}</p>
+          <p className="section-eyebrow text-[11px] font-semibold uppercase tracking-wider text-indigo-600">{eyebrow}</p>
         )}
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
+          <h2 className="section-title text-lg font-semibold tracking-tight text-slate-900">{title}</h2>
           {badge}
         </div>
-        {description && <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">{description}</p>}
+        {description && <p className="section-description text-sm text-slate-600 max-w-2xl leading-relaxed">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -105,7 +105,7 @@ export function KpiCard({
   };
 
   return (
-    <div className={`surface-card p-5 ${className}`}>
+    <div className={`kpi-card surface-card p-5 ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-medium text-slate-500">{label}</span>
         {icon && (
@@ -137,9 +137,9 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: "min-h-8 px-3 py-1.5 text-xs rounded-lg gap-1.5",
-  md: "min-h-9 px-3.5 py-2 text-sm rounded-lg gap-2",
-  lg: "min-h-11 px-5 py-2.5 text-sm rounded-xl gap-2",
+  sm: "min-h-10 px-3 py-2 text-sm rounded-md gap-2",
+  md: "min-h-10 px-4 py-2 text-sm rounded-md gap-2",
+  lg: "min-h-10 px-5 py-2 text-base rounded-md gap-2",
 };
 
 export function Button({
