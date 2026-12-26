@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  ChevronRight,
+  ClipboardList,
+  LayoutGrid,
+  Users,
   BarChart3,
-  BrainCircuit,
   CheckCircle2,
   Cpu,
   Layers,
@@ -13,7 +17,6 @@ import {
   Lock,
   PieChart,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -64,17 +67,13 @@ export default function LandingPage() {
   const launchUrl = `/workspace?prompt=${encodeURIComponent(DEFAULT_SAMPLE_PROMPT)}`;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F8F9FC] text-slate-900">
+    <div className="landing-shell min-h-dvh flex flex-col text-slate-900">
       {/* Enterprise Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+      <header className="landing-header sticky top-0 z-30 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight text-slate-900">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-              <BrainCircuit className="h-4.5 w-4.5" aria-hidden="true" />
-            </span>
-            <span className="text-base font-bold tracking-tight">
-              CREATORIQ <span className="text-indigo-600">AI</span>
-            </span>
+            <BrandMark className="h-9 w-9 shrink-0" />
+            <BrandWordmark />
           </Link>
 
           <nav aria-label="Primary" className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600">
@@ -115,20 +114,16 @@ export default function LandingPage() {
         <section className="relative overflow-hidden border-b border-slate-200 bg-white py-16 sm:py-24">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:24px_24px] opacity-45"
+            className="hero-rule"
           />
           <div className="relative mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                <span>EnCode 2027 · IIT Guwahati · Live2.ai Challenge</span>
+              <div className="hero-kicker">
+                <span className="kicker-line" aria-hidden="true" />
+                Creator campaign intelligence
               </div>
-
-              <h1 className="text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl lg:text-[3.35rem] leading-[1.08]">
-                Don&apos;t Guess.{" "}
-                <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-                  Predict. Invest. Grow.
-                </span>
+              <h1 className="hero-title">
+                Creator campaign planning, with confidence.
               </h1>
 
               <p className="max-w-xl text-base sm:text-lg text-slate-600 leading-relaxed">
@@ -178,82 +173,47 @@ export default function LandingPage() {
 
             {/* Interactive SaaS Workspace Preview Frame */}
             <div className="lg:col-span-6">
-              <div className="rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/80 px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                    <span className="ml-2 text-xs font-medium text-slate-500 font-mono">
-                      creatoriq-ai / live-decision-engine
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    Zero-Leakage ML + MILP
-                  </span>
+              <div className="product-preview">
+                <div className="preview-bar">
+                  <div className="preview-brand"><BrandMark className="h-7 w-7" /> <BrandWordmark /></div>
+                  <span className="preview-divider" />
+                  <span className="preview-context">Workspace</span>
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="preview-current">Campaign brief</span>
                 </div>
-
-                <div className="p-6 space-y-5">
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 text-sm leading-relaxed">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 mb-1">
-                      Campaign Manager Prompt
-                    </p>
-                    <p className="font-medium text-slate-800">&ldquo;{DEFAULT_SAMPLE_PROMPT}&rdquo;</p>
+                <div className="preview-body">
+                  <div className="preview-title-row">
+                    <div>
+                      <p className="preview-overline">Sample workspace</p>
+                      <h2>Campaign brief</h2>
+                    </div>
+                    <span className="preview-icon"><ClipboardList className="h-5 w-5" /></span>
                   </div>
-
-                  <div className="space-y-2">
+                  <div className="preview-brief">
+                    <p className="preview-overline">Campaign objective</p>
+                    <p>{DEFAULT_SAMPLE_PROMPT}</p>
+                  </div>
+                  <div className="preview-facts">
+                    <div><span>Budget</span><strong>₹10,00,000</strong></div>
+                    <div><span>Audience</span><strong>18–25 years</strong></div>
+                    <div><span>Objective</span><strong>Authentic engagement</strong></div>
+                  </div>
+                  <div className="preview-section-title"><LayoutGrid className="h-4 w-4" /> Intelligence workflow</div>
+                  <div className="preview-steps">
                     {[
-                      {
-                        step: "1. Constraint NLU",
-                        detail: "Budget: ₹10,00,000 · Audience: 18–25 College · Goal: Max Authentic Engagement",
-                        badge: "Structured Schema",
-                        tone: "bg-indigo-50 text-indigo-700 border-indigo-200",
-                      },
-                      {
-                        step: "2. Trend Scout Agent",
-                        detail: "Skincare & Beauty (+3% QoQ India, rising summer routine demand) + Youth Lifestyle (+8%)",
-                        badge: "Holt Time-Series",
-                        tone: "bg-slate-100 text-slate-700 border-slate-200",
-                      },
-                      {
-                        step: "3. Influencer Intel Agent",
-                        detail: `${liveStats.modelName} predicts post views/engagement + 80% Conformal Intervals`,
-                        badge: "Trained ML",
-                        tone: "bg-violet-50 text-violet-700 border-violet-200",
-                      },
-                      {
-                        step: "4. Campaign Auditor Agent",
-                        detail: "Isolation Forest screens engagement spikes & flags insufficient history (<4 posts)",
-                        badge: "Risk Signals",
-                        tone: "bg-emerald-50 text-emerald-700 border-emerald-200",
-                      },
-                      {
-                        step: "5. MILP Budget Optimizer",
-                        detail:
-                          liveStats.liftPct !== null
-                            ? `Allocates ≤₹10L under 35% cap — +${liveStats.liftPct}% authentic engagement vs Most-Followed`
-                            : "Allocates ≤₹10L under 35% cap, beating naive Most-Followed selection",
-                        badge: "SciPy HiGHS",
-                        tone: "bg-indigo-50 text-indigo-700 border-indigo-200",
-                      },
-                    ].map((item) => (
-                      <div
-                        key={item.step}
-                        className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 hover:border-slate-300 transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-xs text-slate-900">{item.step}</p>
-                          <p className="text-xs text-slate-600 mt-0.5 leading-snug">{item.detail}</p>
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${item.tone}`}
-                        >
-                          {item.badge}
-                        </span>
+                      { name: "Brief analysis", detail: "Campaign constraints", icon: ClipboardList },
+                      { name: "Trend Scout", detail: "Niche forecasting", icon: TrendingUp },
+                      { name: "Influencer Intel", detail: liveStats.modelName, icon: Users },
+                      { name: "Campaign Auditor", detail: "Authenticity signals", icon: ShieldCheck },
+                      { name: "Budget optimizer", detail: "Constrained allocation", icon: PieChart },
+                    ].map(({ name, detail, icon: Icon }) => (
+                      <div className="preview-step" key={name}>
+                        <span className="preview-step-icon"><Icon className="h-4 w-4" /></span>
+                        <strong>{name}</strong><span className="preview-step-detail">{detail}</span>
                       </div>
                     ))}
                   </div>
+                  {liveStats.liftPct !== null && <p className="preview-benchmark">Benchmark engagement lift · {liveStats.liftPct}%</p>}
                 </div>
               </div>
             </div>
@@ -269,7 +229,7 @@ export default function LandingPage() {
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
               Every recommendation flows through an inspectable multi-agent pipeline where trained ML models and
-              mathematical optimization—never hallucinated LLM numbers—govern every rupee allocated.
+              mathematical optimization to guide each budget allocation.
             </p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -356,7 +316,7 @@ export default function LandingPage() {
               <article className="surface-card-interactive p-6 space-y-4 border-indigo-200 ring-1 ring-indigo-100/80">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-violet-100 bg-violet-50 text-violet-600">
-                    <BrainCircuit className="h-5 w-5" aria-hidden="true" />
+                    <Layers className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-mono font-medium text-indigo-700">
                     Chronological ML Core
