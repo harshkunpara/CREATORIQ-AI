@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, TrendingUp } from "lucide-react";
 import {
   CartesianGrid,
   Legend,
@@ -113,7 +113,7 @@ export function TrendIntelView({ campaignNiches }: { campaignNiches: string[] })
                       : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                   }`}
                 >
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                   <span>{n}</span>
                 </button>
               );
