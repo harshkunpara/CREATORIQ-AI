@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, ArrowUpRight, Ban, Info, Layers, Pin, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Ban, Info, Layers, Pin, RefreshCw, ShieldAlert, ListChecks } from "lucide-react";
 import { RiskBadge } from "@/components/ui/RiskBadge";
 import { Badge, Button, EmptyState, ErrorAlert, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { formatCountCompact, formatINR } from "@/lib/formatters";
@@ -36,7 +36,7 @@ export function RecommendationsView({
   if (!activePlan) {
     return (
       <EmptyState
-        icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+        icon={<ListChecks className="h-5 w-5" aria-hidden="true" />}
         title="AI Recommendations"
         description="Generate a campaign plan in the Campaign Workspace to inspect selected creator explainability, confidence decomposition, and rejected alternatives."
         action={
