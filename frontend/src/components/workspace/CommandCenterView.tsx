@@ -5,13 +5,13 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowRightLeft,
-  Bot,
+  ListChecks,
   CheckCircle2,
   Loader2,
   MessageSquareText,
   Play,
   ShieldAlert,
-  Sparkles,
+  Check,
 } from "lucide-react";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Badge, Button, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
@@ -202,18 +202,20 @@ export function CommandCenterView({
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow="Primary Workspace"
-        title="AI Campaign Command Center"
+        eyebrow="Campaign planning"
+        title="Campaign workspace"
         description="Describe your campaign objective, then refine, question, and optimize your creator portfolio in natural language."
       />
 
       {/* Initial Natural Language Campaign Brief */}
-      <form onSubmit={handleSubmitBrief} className="surface-card p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <form onSubmit={handleSubmitBrief} className="brief-editor surface-card p-6 space-y-4">
+        <div className="brief-heading">
           <label htmlFor="campaign-prompt" className="text-sm font-semibold text-slate-900">
-            1. New Campaign Objective &amp; Constraints
+            Campaign brief
           </label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="brief-presets">
+            <span className="brief-presets-label">Sample briefs</span>
+            <div className="flex flex-wrap gap-1.5">
             {PRESET_BRIEFS.map((p) => (
               <button
                 key={p.label}
@@ -227,6 +229,7 @@ export function CommandCenterView({
                 {p.label}
               </button>
             ))}
+            </div>
           </div>
         </div>
 
@@ -242,7 +245,7 @@ export function CommandCenterView({
           className="saas-input w-full p-3.5 text-sm leading-relaxed"
         />
 
-        <div className="grid gap-4 sm:grid-cols-3 pt-1">
+        <div className="brief-controls grid gap-4 sm:grid-cols-3 pt-1">
           <div>
             <label htmlFor="max-share-select" className="block text-xs font-medium text-slate-600 mb-1.5">
               Anti-Concentration Cap
@@ -409,7 +412,7 @@ export function CommandCenterView({
                 {revBusy ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <Check className="h-4 w-4" aria-hidden="true" />
                 )}
                 <span>{revBusy ? "Re-optimizing..." : "Apply Instruction"}</span>
               </Button>
@@ -526,7 +529,7 @@ export function CommandCenterView({
                   type="button"
                   onClick={() => setApproveOpen(true)}
                   disabled={activePlan.status === "approved"}
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-55 cursor-pointer transition-colors"
+                  className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-55 cursor-pointer transition-colors"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{activePlan.status === "approved" ? "Plan Approved" : "Approve Campaign Plan"}</span>
@@ -628,7 +631,7 @@ export function CommandCenterView({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                      <Bot className="h-4 w-4" aria-hidden="true" />
+                      <ListChecks className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <h3 className="text-sm font-semibold text-slate-900">{trace.agent_name}</h3>
                   </div>
@@ -738,9 +741,9 @@ export function CommandCenterView({
             <button
               type="submit"
               disabled={approving}
-              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-60"
+              className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer disabled:opacity-60"
             >
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Check className="h-4 w-4" aria-hidden="true" />
               <span>{approving ? "Approving..." : "Confirm Approval"}</span>
             </button>
           </div>
