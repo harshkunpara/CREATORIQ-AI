@@ -261,7 +261,7 @@ export function ModelEvalView() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={baselineChart} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
-                <XAxis dataKey="model" tick={{ fontSize: 10, fill: "#64748B" }} axisLine={{ stroke: CHART_COLORS.grid }} />
+                <XAxis dataKey="model" tick={{ fontSize: 10, fill: "#55645E" }} axisLine={{ stroke: CHART_COLORS.grid }} />
                 <YAxis tick={LIGHT_AXIS_TICK} axisLine={false} tickLine={false} width={40} />
                 <Tooltip contentStyle={LIGHT_TOOLTIP_STYLE} />
                 <Legend wrapperStyle={{ fontSize: "12px" }} />
@@ -359,7 +359,7 @@ export function ModelEvalView() {
                 </div>
                 <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-violet-600"
+                    className="h-full rounded-full bg-primary"
                     style={{
                       width: `${Math.min(100, Math.max(4, (f.importance / Math.max(0.01, featImp[0]?.importance || 1)) * 100))}%`,
                     }}
