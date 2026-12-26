@@ -6,13 +6,13 @@ import {
   CheckCircle2,
   PieChart as PieChartIcon,
   ShieldCheck,
-  Sparkles,
+  Play,
   TrendingUp,
   Users,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CHART_COLORS, LIGHT_AXIS_TICK, LIGHT_TOOLTIP_STYLE } from "@/components/ui/ChartTheme";
-import { Badge, Button, EmptyState, KpiCard, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
+import { Badge, Button, KpiCard, SectionHeader, SurfaceCard } from "@/components/ui/SurfaceCard";
 import { formatCountCompact, formatINR, formatINRCompact } from "@/lib/formatters";
 import type { CampaignHistorySummary, CampaignPlan } from "@/lib/types";
 import type { WorkspaceTabId } from "./SidebarNav";
@@ -42,12 +42,12 @@ export function DashboardView({ activePlan, healthInfo, history, onNavigate, onQ
     <div className="space-y-6">
       <SectionHeader
         eyebrow="Executive Overview"
-        title="Executive Intelligence Dashboard"
+        title="Intelligence Dashboard"
         description="Live multi-agent campaign status, chronological ML catalog coverage, and constrained INR budget utilization."
         action={
           <div className="flex flex-wrap gap-2.5">
             <Button variant="primary" size="md" onClick={onQuickGenerateSample}>
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Play className="h-4 w-4" aria-hidden="true" />
               <span>Run Sunscreen ₹10L Demo Plan</span>
             </Button>
             <Button variant="secondary" size="md" onClick={() => onNavigate("workspace")}>
@@ -59,7 +59,7 @@ export function DashboardView({ activePlan, healthInfo, history, onNavigate, onQ
       />
 
       {/* Top KPI Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="dashboard-metrics grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Indexed Historical Posts"
           value={healthInfo ? healthInfo.total_dedup_posts.toLocaleString("en-IN") : "27,823"}
@@ -191,22 +191,35 @@ export function DashboardView({ activePlan, healthInfo, history, onNavigate, onQ
           </SurfaceCard>
         </div>
       ) : (
-        <EmptyState
-          icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
-          title="Ready to Plan Your Next Creator Campaign"
-          description="Enter a natural-language objective in the AI Campaign Command Center or run the preset Sunscreen ₹10L campaign to orchestrate all three specialist agents and the MILP budget optimizer."
-          action={
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <section className="dashboard-start">
+          <div className="dashboard-start-copy">
+            <span className="start-icon"><ShieldCheck className="h-5 w-5" aria-hidden="true" /></span>
+            <p className="start-label">Campaign workspace</p>
+            <h2>Ready to plan your next creator campaign</h2>
+            <p>Enter a natural-language objective in the AI Campaign Command Center or run the preset Sunscreen ₹10L campaign to orchestrate all three specialist agents and the MILP budget optimizer.</p>
+            <div className="flex flex-wrap gap-2.5 pt-2">
               <Button variant="primary" onClick={onQuickGenerateSample}>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Run Sunscreen ₹10L Demo Plan</span>
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Run Sunscreen ₹10L Demo Plan
               </Button>
-              <Button variant="secondary" onClick={() => onNavigate("workspace")}>
-                <span>Write Custom Brief</span>
-              </Button>
+              <Button variant="secondary" onClick={() => onNavigate("workspace")}>Write Custom Brief</Button>
             </div>
-          }
-        />
+          </div>
+          <div className="dashboard-start-modules">
+            <p className="start-label">Intelligence modules</p>
+            {([
+              { label: "Trend Intelligence", tab: "trends", icon: TrendingUp },
+              { label: "Creator Intelligence", tab: "creators", icon: Users },
+              { label: "Campaign Audit", tab: "audit", icon: ShieldCheck },
+            ] as const).map(({ label, tab, icon: Icon }) => (
+              <button key={tab} type="button" onClick={() => onNavigate(tab)} className="start-module">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+                <ArrowRight className="ml-auto h-4 w-4" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Recent Saved History */}
