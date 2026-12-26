@@ -1,0 +1,57 @@
+{
+  "source": "https://creatoriq-ai-pi.vercel.app/",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "screens": [
+    [
+      "homepage",
+      "captured"
+    ],
+    [
+      "dashboard",
+      "captured"
+    ],
+    [
+      "campaign-workspace",
+      "captured"
+    ],
+    [
+      "creator-recommendations",
+      "captured"
+    ],
+    [
+      "budget-optimizer",
+      "captured"
+    ],
+    [
+      "creator-intelligence",
+      "captured"
+    ],
+    [
+      "trend-intelligence",
+      "captured"
+    ],
+    [
+      "campaign-audit",
+      "captured"
+    ],
+    [
+      "prediction-evaluation",
+      "captured"
+    ],
+    [
+      "reports-exports",
+      "captured"
+    ],
+    [
+      "campaign-history",
+      "captured"
+    ],
+    [
+      "settings",
+      "captured"
+    ]
+  ]
+}
