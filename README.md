@@ -1,4 +1,4 @@
-# CreatorIQ AI
+<h1 align="center"><img src="assets/logos/creatoriq-logo.svg" alt="CreatorIQ AI" width="310"></h1>
 
 <p align="center"><img src="assets/creatoriq-banner.png" alt="CreatorIQ AI campaign intelligence and planning workflow" width="100%"></p>
 
@@ -344,4 +344,4 @@ CreatorIQ AI was developed for the EnCode 2027 challenge context at IIT Guwahati
 
 ---
 
-CreatorIQ AI · Creator campaign planning and optimization
+<img src="assets/logos/creatoriq-logo.svg" alt="CreatorIQ AI" width="155"> · Creator campaign planning and optimization
