@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowUpRight, Menu } from "lucide-react";
+import { BrandMark, BrandWordmark } from "@/components/ui/BrandMark";
 import { ErrorAlert } from "@/components/ui/SurfaceCard";
 import { useToast } from "@/components/ui/ToastProvider";
 import { BudgetOptimizerView } from "@/components/workspace/BudgetOptimizerView";
@@ -257,7 +258,7 @@ function WorkspaceShell() {
   const currentModuleLabel = WORKSPACE_MODULES.find((m) => m.id === activeTab)?.label || "Workspace";
 
   return (
-    <div className="min-h-dvh flex bg-[#F8F9FC] text-slate-900">
+    <div className="workspace-shell min-h-dvh flex text-slate-900">
       <SidebarNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -268,8 +269,8 @@ function WorkspaceShell() {
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Enterprise Top Header Bar */}
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 sm:px-6">
-          <div className="flex h-14 items-center justify-between gap-3">
+        <header className="workspace-topbar sticky top-0 z-20 border-b border-slate-200 bg-white px-4 sm:px-8">
+          <div className="flex h-16 items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -312,7 +313,7 @@ function WorkspaceShell() {
           </div>
         </header>
 
-        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main id="main-content" className="workspace-main flex-1 p-4 sm:p-6 lg:p-9 max-w-[1600px] w-full mx-auto min-w-0">
           {backendError && (
             <div className="mb-6">
               <ErrorAlert
@@ -323,7 +324,7 @@ function WorkspaceShell() {
             </div>
           )}
 
-          <div key={activeTab} className="view-enter">
+          <div key={activeTab} className={`view-enter module-${activeTab}`}>
             {activeTab === "dashboard" && (
               <DashboardView
                 activePlan={activePlan}
@@ -427,8 +428,12 @@ export default function WorkspacePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh flex items-center justify-center bg-[#F8F9FC] text-sm text-slate-500">
-          Loading CREATORIQ AI Workspace...
+        <div className="min-h-dvh flex flex-col items-center justify-center gap-3 bg-canvas text-sm text-muted" role="status">
+          <div className="flex items-center gap-2">
+            <BrandMark className="h-10 w-10" />
+            <BrandWordmark />
+          </div>
+          <span>Loading workspace...</span>
         </div>
       }
     >
